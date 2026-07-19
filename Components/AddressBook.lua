@@ -617,5 +617,21 @@ function AddressBook:AttachToMailFrame()
         end
     end)
     
+    -- Close address book when mail window closes
+    SendMailFrame:HookScript("OnHide", function()
+        if dropdownPanel and dropdownPanel:IsShown() then
+            dropdownPanel:Hide()
+        end
+    end)
+    
+    -- Also close when mailbox closes
+    if MailFrame then
+        MailFrame:HookScript("OnHide", function()
+            if dropdownPanel and dropdownPanel:IsShown() then
+                dropdownPanel:Hide()
+            end
+        end)
+    end
+    
     self.dropdownButton = btn
 end
