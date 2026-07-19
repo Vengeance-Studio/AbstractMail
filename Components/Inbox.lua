@@ -491,6 +491,9 @@ function Letters:BuildUI(parentFrame)
     emptyText:SetText(AM:GetText("NO_MAIL"))
     emptyText:Hide()
     self.emptyText = emptyText
+    
+    -- Initial refresh
+    C_Timer.After(0.1, function() self:RefreshList() end)
 end
 
 function Letters:RefreshList()
