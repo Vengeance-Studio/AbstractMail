@@ -50,8 +50,8 @@ local defaults = {
     MAIL_SENT_TO        = "Mail sent to %s!",
     
     -- Interface labels
-    TAB_LETTERS         = "Letters",
-    TAB_WRITE           = "Write",
+    TAB_LETTERS         = "Inbox",
+    TAB_WRITE           = "Send",
     SEARCH_PLACEHOLDER  = "Search...",
     FONT_LABEL          = "Font",
     FONT_SIZE           = "Text size",
