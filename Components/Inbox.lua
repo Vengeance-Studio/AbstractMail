@@ -377,6 +377,25 @@ local function DeleteMail(mailIndex)
     RefreshSoon()
 end
 
+local function OpenAllMail()
+    WithErrorGuard(function()
+        local mailCount = 0
+        pcall(function() mailCount = (GetInboxNumItems and GetInboxNumItems()) or 0 end)
+        
+        for mailIndex = 1, mailCount do
+            pcall(function()
+                if GetInboxText then GetInboxText(mailIndex) end
+                if AutoLootMailItem then AutoLootMailItem(mailIndex) end
+            end)
+            -- Small delay between items to avoid throttling
+            if mailIndex < mailCount then
+                C_Timer.After(0.05 * mailIndex, function() end)
+            end
+        end
+    end)
+    C_Timer.After(0.5, function() RefreshSoon() end)
+end
+
 -- ============================================================
 -- UI Building
 -- ============================================================
@@ -384,24 +403,30 @@ end
 function Letters:BuildUI(parentFrame)
     containerPanel = parentFrame
     
-    -- Top toolbar
-    local toolbar = CreateFrame("Frame", nil, containerPanel)
-    toolbar:SetHeight(40)
-    toolbar:SetPoint("TOPLEFT", containerPanel, "TOPLEFT", 0, 0)
-    toolbar:SetPoint("TOPRIGHT", containerPanel, "TOPRIGHT", 0, 0)
+    -- Search box at top
+    local searchBox = R:BuildSearchInput(containerPanel, 200)
+    searchBox:SetPoint("TOPLEFT", containerPanel, "TOPLEFT", 8, -8)
+    searchBox:SetPoint("TOPRIGHT", containerPanel, "TOPRIGHT", -8, -8)
+    searchBox.input:SetScript("OnTextChanged", function() Letters:RefreshList() end)
+    self.searchBox = searchBox
     
-    -- Category filters
+    -- Category filters below search
+    local filterBar = CreateFrame("Frame", nil, containerPanel)
+    filterBar:SetHeight(32)
+    filterBar:SetPoint("TOPLEFT", searchBox, "BOTTOMLEFT", -4, -8)
+    filterBar:SetPoint("TOPRIGHT", searchBox, "BOTTOMRIGHT", 4, -8)
+    
     local filterButtons = {}
     local filterDefs = {
         { key = "ALL", label = "All" },
         { key = CATEGORY_PLAYER, label = "Players" },
-        { key = CATEGORY_AUCTION, label = "Auctions" },
+        { key = CATEGORY_AUCTION, label = "Auction House" },
         { key = CATEGORY_SYSTEM, label = "System" },
     }
     local filterX = 4
     for _, filterDef in ipairs(filterDefs) do
-        local btn = R:BuildButton(toolbar, filterDef.label, 70, 24, "panelBg")
-        btn:SetPoint("LEFT", toolbar, "LEFT", filterX, 0)
+        local btn = R:BuildButton(filterBar, filterDef.label, 90, 26, "panelBg")
+        btn:SetPoint("LEFT", filterBar, "LEFT", filterX, 0)
         btn._filterKey = filterDef.key
         btn:SetScript("OnClick", function(self)
             currentFilter = self._filterKey
@@ -415,20 +440,38 @@ function Letters:BuildUI(parentFrame)
             Letters:RefreshList()
         end)
         table.insert(filterButtons, btn)
-        filterX = filterX + 74
+        filterX = filterX + 94
     end
     filterButtons[1].text:SetTextColor(unpack(R.PALETTE.primary))
+    self.filterButtons = filterButtons
     
-    -- Search box
-    local searchBox = R:BuildSearchInput(toolbar, 140)
-    searchBox:SetPoint("RIGHT", toolbar, "RIGHT", -4, 0)
-    searchBox.input:SetScript("OnTextChanged", function() Letters:RefreshList() end)
-    self.searchBox = searchBox
+    -- Bottom status bar
+    local bottomBar = CreateFrame("Frame", nil, containerPanel)
+    bottomBar:SetHeight(36)
+    bottomBar:SetPoint("BOTTOMLEFT", containerPanel, "BOTTOMLEFT", 0, 0)
+    bottomBar:SetPoint("BOTTOMRIGHT", containerPanel, "BOTTOMRIGHT", 0, 0)
+    R:ApplyThemeBackdrop(bottomBar, "darkPanel")
     
-    -- Mail list scroll
+    -- Status text (left side)
+    local statusText = bottomBar:CreateFontString(nil, "OVERLAY")
+    R:SetupFont(statusText, "normal")
+    statusText:SetPoint("LEFT", bottomBar, "LEFT", 12, 0)
+    statusText:SetTextColor(unpack(R.PALETTE.dimText))
+    statusText:SetText("0 messages")
+    self.statusText = statusText
+    
+    -- Open All button (right side)
+    local openAllBtn = R:BuildButton(bottomBar, AM:GetText("OPEN_ALL"), 90, 26, "accent")
+    openAllBtn:SetPoint("RIGHT", bottomBar, "RIGHT", -8, 0)
+    openAllBtn:SetScript("OnClick", function()
+        Letters:OpenAllMail()
+    end)
+    self.openAllBtn = openAllBtn
+    
+    -- Mail list scroll (between filters and bottom bar)
     local scrollFrame = CreateFrame("ScrollFrame", nil, containerPanel)
-    scrollFrame:SetPoint("TOPLEFT", toolbar, "BOTTOMLEFT", 0, -4)
-    scrollFrame:SetPoint("BOTTOMRIGHT", containerPanel, "BOTTOMRIGHT", 0, 0)
+    scrollFrame:SetPoint("TOPLEFT", filterBar, "BOTTOMLEFT", 0, -8)
+    scrollFrame:SetPoint("BOTTOMRIGHT", bottomBar, "TOPRIGHT", 0, -4)
     scrollFrame:EnableMouseWheel(true)
     local scrollChild = CreateFrame("Frame", nil, scrollFrame)
     scrollChild:SetSize(10, 10)
@@ -439,6 +482,15 @@ function Letters:BuildUI(parentFrame)
     end)
     self.scrollFrame = scrollFrame
     self.scrollChild = scrollChild
+    
+    -- Empty state message
+    local emptyText = scrollFrame:CreateFontString(nil, "OVERLAY")
+    R:SetupFont(emptyText, "large")
+    emptyText:SetPoint("CENTER", scrollFrame, "CENTER", 0, 0)
+    emptyText:SetTextColor(unpack(R.PALETTE.dimText))
+    emptyText:SetText(AM:GetText("NO_MAIL"))
+    emptyText:Hide()
+    self.emptyText = emptyText
 end
 
 function Letters:RefreshList()
@@ -449,10 +501,35 @@ function Letters:RefreshList()
     local mailData = BuildMailData()
     local searchQuery = self.searchBox and self.searchBox.input:GetText():lower() or ""
     local filteredMail = {}
+    local unreadCount = 0
     
     for _, mail in ipairs(mailData) do
         if PassesCurrentFilters(mail, searchQuery) then
             table.insert(filteredMail, mail)
+            if not mail.wasRead then
+                unreadCount = unreadCount + 1
+            end
+        end
+    end
+    
+    -- Update status bar
+    local totalCount = #filteredMail
+    if self.statusText then
+        if totalCount == 0 then
+            self.statusText:SetText("0 messages")
+        elseif unreadCount > 0 then
+            self.statusText:SetText(string.format("%d messages · %d unread", totalCount, unreadCount))
+        else
+            self.statusText:SetText(string.format("%d messages", totalCount))
+        end
+    end
+    
+    -- Show/hide empty state
+    if self.emptyText then
+        if totalCount == 0 then
+            self.emptyText:Show()
+        else
+            self.emptyText:Hide()
         end
     end
     
@@ -536,6 +613,10 @@ end
 
 function Letters:RefreshIconSize()
     self:RefreshList()
+end
+
+function Letters:OpenAllMail()
+    OpenAllMail()
 end
 
 function Letters:OnLoad() end
