@@ -602,7 +602,18 @@ function Letters:RefreshList()
         -- Actions
         row.takeButton:SetScript("OnClick", function() TakeMailItems(mail.index) end)
         row.deleteButton:SetScript("OnClick", function() DeleteMail(mail.index) end)
-        row:SetScript("OnClick", function() SafeGetMailBody(mail.index) end)
+        row:SetScript("OnClick", function()
+            WithErrorGuard(function()
+                -- Open the mail in WoW's native mail reader
+                if InboxFrame_OnClick then
+                    InboxFrame_OnClick(mail.index)
+                end
+                -- Also mark it as read
+                if GetInboxText then
+                    GetInboxText(mail.index)
+                end
+            end)
+        end)
         
         table.insert(activeRowList, row)
         yOffset = yOffset + ROW_HEIGHT
