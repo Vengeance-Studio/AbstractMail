@@ -29,6 +29,47 @@ local COLORS = {
 -- Guild caching
 -- ============================================================
 
+local function GetClassTokenFromName(className)
+    if not className then return nil end
+    
+    -- Try to get the token directly if it's already a token
+    if RAID_CLASS_COLORS[className] then
+        return className
+    end
+    
+    -- Convert localized class name to token
+    local classes = {
+        ["Warrior"] = "WARRIOR",
+        ["Paladin"] = "PALADIN",
+        ["Hunter"] = "HUNTER",
+        ["Rogue"] = "ROGUE",
+        ["Priest"] = "PRIEST",
+        ["Death Knight"] = "DEATHKNIGHT",
+        ["Shaman"] = "SHAMAN",
+        ["Mage"] = "MAGE",
+        ["Warlock"] = "WARLOCK",
+        ["Monk"] = "MONK",
+        ["Druid"] = "DRUID",
+        ["Demon Hunter"] = "DEMONHUNTER",
+        ["Evoker"] = "EVOKER",
+    }
+    
+    -- Try English name
+    if classes[className] then
+        return classes[className]
+    end
+    
+    -- Try to find by checking all localized class names
+    for i = 1, GetNumClasses() do
+        local localizedName, token = GetClassInfo(i)
+        if localizedName == className then
+            return token
+        end
+    end
+    
+    return nil
+end
+
 local function UpdateGuildCache()
     -- Only update if the panel is visible
     if not dropdownPanel or not dropdownPanel:IsVisible() then
@@ -49,9 +90,10 @@ local function UpdateGuildCache()
         local name, rank, rankIndex, level, class, zone, note, officernote, isOnline = GetGuildRosterInfo(i)
         if name then
             local shortName = strsplit("-", name)
+            local classToken = GetClassTokenFromName(class)
             table.insert(guildCache, {
                 name = shortName,
-                class = class,
+                class = classToken,
                 level = level,
                 online = isOnline,
             })
@@ -391,15 +433,15 @@ local function CreateNameRow(parent, yOffset, data)
             end
         end
     elseif data.online ~= nil then
-        -- Guild member online status
-        local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        levelText:SetPoint("RIGHT", rightOffset, 0)
+        -- Guild member online status (texture dot)
+        local onlineDot = row:CreateTexture(nil, "OVERLAY")
+        onlineDot:SetSize(8, 8)
+        onlineDot:SetPoint("RIGHT", rightOffset, 0)
+        onlineDot:SetTexture("Interface\\Buttons\\WHITE8x8")
         if data.online then
-            levelText:SetText("●")
-            levelText:SetTextColor(0, 0.95, 0.5)
+            onlineDot:SetVertexColor(0, 0.95, 0.5)  -- Green for online
         else
-            levelText:SetText("●")
-            levelText:SetTextColor(0.4, 0.4, 0.45)
+            onlineDot:SetVertexColor(0.4, 0.4, 0.45)  -- Gray for offline
         end
     end
     
