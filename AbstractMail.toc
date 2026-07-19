@@ -1,0 +1,23 @@
+## Interface: 120100, 120007, 120005
+## Title: Abstract Mail
+## Notes: Advanced mail management system with full interface replacement
+## Category: Interface Enhancements
+## Author: Vengeance
+## Version: 12.0.1.1
+## SavedVariables: AbstractMailData
+## IconTexture: Interface\AddOns\AbstractMail\icon.png
+
+Locales\enUS.lua
+
+Storage.lua
+Main.lua
+Renderer.lua
+
+Components\AddressBook.lua
+Components\FastSend.lua
+Components\Theme.lua
+Components\MailView.lua
+Components\Letters.lua
+Components\Write.lua
+
+Settings.lua
