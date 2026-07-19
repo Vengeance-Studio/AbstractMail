@@ -418,14 +418,8 @@ function MailView:Show()
     if not mainWindow then BuildWindow() end
     mainWindow:Show()
     
-    -- Force mail data update
+    -- Force mail data update - this will trigger MAIL_INBOX_UPDATE event
     pcall(function() if CheckInbox then CheckInbox() end end)
-    
-    -- Refresh content after a delay to ensure mail data is loaded
-    C_Timer.After(0.3, function()
-        local letters = AM.components["Letters"]
-        if letters and letters.RefreshList then letters:RefreshList() end
-    end)
 end
 
 function MailView:Hide()

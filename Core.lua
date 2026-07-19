@@ -139,6 +139,7 @@ mainFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 mainFrame:RegisterEvent("MAIL_SEND_SUCCESS")
 mainFrame:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 mainFrame:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+mainFrame:RegisterEvent("MAIL_INBOX_UPDATE")
 
 mainFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
@@ -193,6 +194,14 @@ mainFrame:SetScript("OnEvent", function(self, event, ...)
                 if component.OnMailboxClose then
                     component:OnMailboxClose()
                 end
+            end
+        end
+    
+    elseif event == "MAIL_INBOX_UPDATE" then
+        -- Inbox data received from server, refresh mail list
+        for _, component in pairs(AM.components) do
+            if component.OnInboxUpdate then
+                component:OnInboxUpdate()
             end
         end
     end

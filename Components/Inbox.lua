@@ -624,3 +624,8 @@ function Letters:OnLoad() end
 function Letters:OnMailboxOpen()
     -- Refresh is handled by MailView:Show()
 end
+
+function Letters:OnInboxUpdate()
+    -- Triggered when server sends inbox data
+    self:RefreshList()
+end
