@@ -3,21 +3,21 @@
 ## Notes: Advanced mail management system with full interface replacement
 ## Category: Interface Enhancements
 ## Author: Vengeance
-## Version: 12.0.1.1
+## Version: 12.0.7.1
 ## SavedVariables: AbstractMailData
 ## IconTexture: Interface\AddOns\AbstractMail\icon.png
 
 Locales\enUS.lua
 
-Storage.lua
-Main.lua
-Renderer.lua
+Database.lua
+Core.lua
+UIBuilder.lua
 
 Components\AddressBook.lua
-Components\FastSend.lua
+Components\AutoComplete.lua
 Components\Theme.lua
-Components\MailView.lua
-Components\Letters.lua
-Components\Write.lua
+Components\MailWindow.lua
+Components\Inbox.lua
+Components\Compose.lua
 
 Settings.lua
