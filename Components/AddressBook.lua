@@ -13,7 +13,7 @@ local currentTab = "CHARACTERS"
 
 local guildCache = {}
 local guildCacheTime = 0
-local GUILD_CACHE_TTL = 10
+local GUILD_CACHE_TTL = 30
 
 -- Purple theme colors (TomoMail style)
 local COLORS = {
@@ -30,6 +30,11 @@ local COLORS = {
 -- ============================================================
 
 local function UpdateGuildCache()
+    -- Only update if the panel is visible
+    if not dropdownPanel or not dropdownPanel:IsVisible() then
+        return
+    end
+    
     local now = GetTime()
     if now - guildCacheTime < GUILD_CACHE_TTL then
         return -- Cache still valid
@@ -172,6 +177,17 @@ local function CreateDropdownPanel()
     -- Close when clicking outside
     panel:SetScript("OnHide", function(self)
         if searchBox then searchBox:SetText("") end
+        -- Clear guild cache when panel closes
+        guildCache = {}
+        guildCacheTime = 0
+    end)
+    
+    -- Refresh guild data when panel opens
+    panel:SetScript("OnShow", function(self)
+        -- Force refresh guild roster data
+        if IsInGuild() then
+            GuildRoster()
+        end
     end)
     
     -- Title
@@ -317,12 +333,51 @@ local function CreateNameRow(parent, yOffset, data)
         nameText:SetTextColor(unpack(COLORS.normalText))
     end
     
+    -- Delete button (only for CHARACTERS and RECENT tabs)
+    local deleteBtn = nil
+    if data.category == "character" or data.category == "recent" then
+        deleteBtn = CreateFrame("Button", nil, row)
+        deleteBtn:SetSize(18, 18)
+        deleteBtn:SetPoint("RIGHT", -5, 0)
+        
+        local deleteTxt = deleteBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        deleteTxt:SetText("×")
+        deleteTxt:SetPoint("CENTER")
+        deleteTxt:SetTextColor(0.5, 0.5, 0.55)
+        
+        deleteBtn:SetScript("OnEnter", function(self)
+            deleteTxt:SetTextColor(1, 0.3, 0.3)
+        end)
+        deleteBtn:SetScript("OnLeave", function(self)
+            deleteTxt:SetTextColor(0.5, 0.5, 0.55)
+        end)
+        deleteBtn:SetScript("OnClick", function(self)
+            if data.category == "character" then
+                -- For characters, we need to find the full name with realm
+                local fullName = data.name
+                if not fullName:find("-") and data.realm then
+                    fullName = fullName .. "-" .. data.realm
+                end
+                if AM:RemoveCharacter(fullName) then
+                    AddressBook:RefreshList()
+                end
+            elseif data.category == "recent" then
+                if AM:RemoveRecent(data.name) then
+                    AddressBook:RefreshList()
+                end
+            end
+        end)
+        deleteBtn:Hide() -- Initially hidden
+        row.deleteBtn = deleteBtn
+    end
+    
     -- Faction indicator for characters (or online status for guild)
+    local rightOffset = deleteBtn and -28 or -10
     if data.faction then
         local myFaction = UnitFactionGroup("player")
         if data.faction ~= myFaction then
             local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            factionText:SetPoint("RIGHT", -10, 0)
+            factionText:SetPoint("RIGHT", rightOffset, 0)
             if data.faction == "Horde" then
                 factionText:SetText("|cffFF0000H|r")
             elseif data.faction == "Alliance" then
@@ -334,7 +389,7 @@ local function CreateNameRow(parent, yOffset, data)
     elseif data.online ~= nil then
         -- Guild member online status
         local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        levelText:SetPoint("RIGHT", -10, 0)
+        levelText:SetPoint("RIGHT", rightOffset, 0)
         if data.online then
             levelText:SetText("●")
             levelText:SetTextColor(0, 0.95, 0.5)
@@ -350,17 +405,24 @@ local function CreateNameRow(parent, yOffset, data)
         bg:SetAllPoints()
         bg:SetColorTexture(0.15, 0.10, 0.20, 0.5)
         self.hoverBg = bg
+        if self.deleteBtn then
+            self.deleteBtn:Show()
+        end
     end)
     row:SetScript("OnLeave", function(self)
         if self.hoverBg then
             self.hoverBg:Hide()
             self.hoverBg = nil
         end
+        if self.deleteBtn then
+            self.deleteBtn:Hide()
+        end
     end)
     
     -- Click to insert name
-    row:SetScript("OnClick", function()
-        if SendMailNameEditBox then
+    row:SetScript("OnClick", function(self, button)
+        -- Ignore if clicking delete button
+        if button == "LeftButton" and SendMailNameEditBox then
             -- For cross-realm characters, use the full name with realm
             local nameToInsert = data.name
             if data.realm then
@@ -371,9 +433,10 @@ local function CreateNameRow(parent, yOffset, data)
             end
             SendMailNameEditBox:SetText(nameToInsert)
             SendMailNameEditBox:SetFocus()
-        end
-        if dropdownPanel then
-            dropdownPanel:Hide()
+            
+            if dropdownPanel then
+                dropdownPanel:Hide()
+            end
         end
     end)
     
@@ -478,11 +541,6 @@ function AddressBook:AttachToMailFrame()
         if dropdownPanel:IsShown() then
             dropdownPanel:Hide()
         else
-            -- Scan for characters when opening
-            if AM.ScanAccountCharacters then
-                AM:ScanAccountCharacters()
-            end
-            
             dropdownPanel:ClearAllPoints()
             dropdownPanel:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", -10, -5)
             dropdownPanel:Show()

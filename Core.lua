@@ -55,94 +55,32 @@ function AM:RegisterCharacter()
     local name = UnitName("player")
     local realm = GetRealmName()
     local faction = UnitFactionGroup("player")
+    local level = UnitLevel("player")
+    local _, className = UnitClass("player")
     
     if not name or not realm or not faction then return end
     
     local fullName = name .. "-" .. realm
-    local _, className = UnitClass("player")
     
-    -- Remove if exists
+    -- Remove if exists (to update level/class if changed)
     for i = #AM.storage.characters, 1, -1 do
         if AM.storage.characters[i].name == fullName then
             table.remove(AM.storage.characters, i)
         end
     end
     
-    -- Add current character
+    -- Add/update current character
     table.insert(AM.storage.characters, {
         name = fullName,
         realm = realm,
         faction = faction,
+        level = level or 1,
         class = className
     })
 end
 
-function AM:ScanAccountCharacters()
-    if not AM.storage then return end
-    
-    -- Use C_AccountInfo to get all characters if available
-    if C_AccountInfo and C_AccountInfo.GetIDsForConnectedCharacters then
-        local characterGUIDs = C_AccountInfo.GetIDsForConnectedCharacters()
-        if characterGUIDs then
-            for _, guid in ipairs(characterGUIDs) do
-                local info = C_AccountInfo.GetAccountInfoByGUID(guid)
-                if info and info.characterName and info.realmName then
-                    local fullName = info.characterName .. "-" .. info.realmName
-                    
-                    -- Check if already exists
-                    local exists = false
-                    for _, char in ipairs(AM.storage.characters) do
-                        if char.name == fullName then
-                            exists = true
-                            break
-                        end
-                    end
-                    
-                    if not exists then
-                        table.insert(AM.storage.characters, {
-                            name = fullName,
-                            realm = info.realmName,
-                            faction = info.factionName or "Unknown",
-                            class = info.className or "WARRIOR"
-                        })
-                    end
-                end
-            end
-        end
-    end
-    
-    -- Also scan BNet friends for same-account characters
-    if BNConnected() and C_BattleNet then
-        local numBNetTotal, numBNetOnline = BNGetNumFriends()
-        if numBNetTotal and numBNetTotal > 0 then
-            for i = 1, numBNetTotal do
-                local accountInfo = C_BattleNet.GetFriendAccountInfo(i)
-                if accountInfo and accountInfo.gameAccountInfo and accountInfo.gameAccountInfo.isOnline then
-                    local gameInfo = accountInfo.gameAccountInfo
-                    if gameInfo.characterName and gameInfo.realmName then
-                        local fullName = gameInfo.characterName .. "-" .. gameInfo.realmName
-                        local exists = false
-                        for _, char in ipairs(AM.storage.characters) do
-                            if char.name == fullName then
-                                exists = true
-                                break
-                            end
-                        end
-                        
-                        if not exists then
-                            table.insert(AM.storage.characters, {
-                                name = fullName,
-                                realm = gameInfo.realmName,
-                                faction = gameInfo.factionName or "Unknown",
-                                class = gameInfo.className or "WARRIOR"
-                            })
-                        end
-                    end
-                end
-            end
-        end
-    end
-end
+-- Remove the ScanAccountCharacters function - it doesn't work reliably
+-- Characters will be discovered as you log into them (like TomoMail does)
 
 function AM:LogRecent(recipientName)
     if not AM.storage or not recipientName or recipientName == "" then return end
@@ -160,6 +98,32 @@ function AM:LogRecent(recipientName)
     while #AM.storage.recentList > 10 do
         table.remove(AM.storage.recentList)
     end
+end
+
+function AM:RemoveCharacter(fullName)
+    if not AM.storage or not fullName then return end
+    
+    for i = #AM.storage.characters, 1, -1 do
+        if AM.storage.characters[i].name == fullName then
+            table.remove(AM.storage.characters, i)
+            AM:ShowMessage("Removed character: " .. fullName)
+            return true
+        end
+    end
+    return false
+end
+
+function AM:RemoveRecent(name)
+    if not AM.storage or not name then return end
+    
+    for i = #AM.storage.recentList, 1, -1 do
+        if AM.storage.recentList[i] == name then
+            table.remove(AM.storage.recentList, i)
+            AM:ShowMessage("Removed from recent: " .. name)
+            return true
+        end
+    end
+    return false
 end
 
 -- ============================================================
@@ -185,10 +149,6 @@ mainFrame:SetScript("OnEvent", function(self, event, ...)
         
     elseif event == "PLAYER_ENTERING_WORLD" then
         AM:RegisterCharacter()
-        -- Delay character scan to ensure APIs are ready
-        C_Timer.After(2, function()
-            AM:ScanAccountCharacters()
-        end)
         
     elseif event == "MAIL_SEND_SUCCESS" then
         local recipientName = SendMailNameEditBox and SendMailNameEditBox:GetText() or ""
