@@ -446,15 +446,16 @@ function Letters:BuildUI(parentFrame)
     self.filterButtons = filterButtons
     
     -- Bottom status bar
-    local bottomBar = CreateFrame("Frame", nil, containerPanel)
+    local bottomBar = CreateFrame("Frame", nil, containerPanel, "BackdropTemplate")
     bottomBar:SetHeight(36)
     bottomBar:SetPoint("BOTTOMLEFT", containerPanel, "BOTTOMLEFT", 0, 0)
     bottomBar:SetPoint("BOTTOMRIGHT", containerPanel, "BOTTOMRIGHT", 0, 0)
-    R:ApplyThemeBackdrop(bottomBar, "darkPanel")
+    bottomBar:SetBackdrop(R.FRAME_BACKDROP)
+    bottomBar:SetBackdropColor(unpack(R.PALETTE.panelBg))
+    bottomBar:SetBackdropBorderColor(unpack(R.PALETTE.edgeLine))
     
     -- Status text (left side)
-    local statusText = bottomBar:CreateFontString(nil, "OVERLAY")
-    R:SetupFont(statusText, "normal")
+    local statusText = R:CreateFontString(bottomBar, "normal")
     statusText:SetPoint("LEFT", bottomBar, "LEFT", 12, 0)
     statusText:SetTextColor(unpack(R.PALETTE.dimText))
     statusText:SetText("0 messages")
@@ -484,8 +485,7 @@ function Letters:BuildUI(parentFrame)
     self.scrollChild = scrollChild
     
     -- Empty state message
-    local emptyText = scrollFrame:CreateFontString(nil, "OVERLAY")
-    R:SetupFont(emptyText, "large")
+    local emptyText = R:CreateFontString(scrollFrame, "large")
     emptyText:SetPoint("CENTER", scrollFrame, "CENTER", 0, 0)
     emptyText:SetTextColor(unpack(R.PALETTE.dimText))
     emptyText:SetText(AM:GetText("NO_MAIL"))
