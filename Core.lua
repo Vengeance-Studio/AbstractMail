@@ -50,6 +50,8 @@ local function SetupDatabase()
 end
 
 function AM:RegisterCharacter()
+    if not AM.storage then return end
+    
     local name = UnitName("player")
     local realm = GetRealmName()
     local faction = UnitFactionGroup("player")
@@ -66,6 +68,7 @@ function AM:RegisterCharacter()
         end
     end
     
+    -- Add current character
     table.insert(AM.storage.characters, {
         name = fullName,
         realm = realm,
@@ -74,8 +77,75 @@ function AM:RegisterCharacter()
     })
 end
 
+function AM:ScanAccountCharacters()
+    if not AM.storage then return end
+    
+    -- Use C_AccountInfo to get all characters if available
+    if C_AccountInfo and C_AccountInfo.GetIDsForConnectedCharacters then
+        local characterGUIDs = C_AccountInfo.GetIDsForConnectedCharacters()
+        if characterGUIDs then
+            for _, guid in ipairs(characterGUIDs) do
+                local info = C_AccountInfo.GetAccountInfoByGUID(guid)
+                if info and info.characterName and info.realmName then
+                    local fullName = info.characterName .. "-" .. info.realmName
+                    
+                    -- Check if already exists
+                    local exists = false
+                    for _, char in ipairs(AM.storage.characters) do
+                        if char.name == fullName then
+                            exists = true
+                            break
+                        end
+                    end
+                    
+                    if not exists then
+                        table.insert(AM.storage.characters, {
+                            name = fullName,
+                            realm = info.realmName,
+                            faction = info.factionName or "Unknown",
+                            class = info.className or "WARRIOR"
+                        })
+                    end
+                end
+            end
+        end
+    end
+    
+    -- Also scan BNet friends for same-account characters
+    if BNConnected() and C_BattleNet then
+        local numBNetTotal, numBNetOnline = BNGetNumFriends()
+        if numBNetTotal and numBNetTotal > 0 then
+            for i = 1, numBNetTotal do
+                local accountInfo = C_BattleNet.GetFriendAccountInfo(i)
+                if accountInfo and accountInfo.gameAccountInfo and accountInfo.gameAccountInfo.isOnline then
+                    local gameInfo = accountInfo.gameAccountInfo
+                    if gameInfo.characterName and gameInfo.realmName then
+                        local fullName = gameInfo.characterName .. "-" .. gameInfo.realmName
+                        local exists = false
+                        for _, char in ipairs(AM.storage.characters) do
+                            if char.name == fullName then
+                                exists = true
+                                break
+                            end
+                        end
+                        
+                        if not exists then
+                            table.insert(AM.storage.characters, {
+                                name = fullName,
+                                realm = gameInfo.realmName,
+                                faction = gameInfo.factionName or "Unknown",
+                                class = gameInfo.className or "WARRIOR"
+                            })
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
 function AM:LogRecent(recipientName)
-    if not recipientName or recipientName == "" then return end
+    if not AM.storage or not recipientName or recipientName == "" then return end
     
     -- Remove if exists
     for i = #AM.storage.recentList, 1, -1 do
@@ -115,6 +185,10 @@ mainFrame:SetScript("OnEvent", function(self, event, ...)
         
     elseif event == "PLAYER_ENTERING_WORLD" then
         AM:RegisterCharacter()
+        -- Delay character scan to ensure APIs are ready
+        C_Timer.After(2, function()
+            AM:ScanAccountCharacters()
+        end)
         
     elseif event == "MAIL_SEND_SUCCESS" then
         local recipientName = SendMailNameEditBox and SendMailNameEditBox:GetText() or ""

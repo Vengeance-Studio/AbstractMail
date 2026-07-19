@@ -65,18 +65,28 @@ local function GetCharacterList()
     local list = {}
     local myName = UnitName("player")
     local myRealm = GetRealmName()
-    local myFaction = UnitFactionGroup("player")
     
-    for _, char in ipairs(AM.storage.characters or {}) do
-        if char.faction == myFaction then
-            local displayName = strsplit("-", char.name)
-            if displayName ~= myName then
-                table.insert(list, {
-                    name = displayName,
-                    class = char.class,
-                    category = "character",
-                })
-            end
+    if not AM.storage or not AM.storage.characters then
+        return list
+    end
+    
+    for _, char in ipairs(AM.storage.characters) do
+        local displayName = strsplit("-", char.name)
+        local fullName = char.name
+        
+        -- Skip current character
+        if fullName ~= (myName .. "-" .. myRealm) then
+            -- Show realm if different from current
+            local showRealm = (char.realm ~= myRealm)
+            local displayText = showRealm and fullName or displayName
+            
+            table.insert(list, {
+                name = displayText,
+                class = char.class,
+                category = "character",
+                realm = char.realm,
+                faction = char.faction,
+            })
         end
     end
     
@@ -103,10 +113,37 @@ end
 local function GetRecentList()
     local list = {}
     
-    for _, name in ipairs(AM.storage.recentList or {}) do
+    if not AM.storage or not AM.storage.recentList then
+        return list
+    end
+    
+    for _, name in ipairs(AM.storage.recentList) do
+        local classToken = nil
+        
+        -- Try to find class from characters
+        if AM.storage.characters then
+            for _, char in ipairs(AM.storage.characters) do
+                local charName = strsplit("-", char.name)
+                if charName == name then
+                    classToken = char.class
+                    break
+                end
+            end
+        end
+        
+        -- Try to find class from guild cache
+        if not classToken then
+            for _, member in ipairs(guildCache) do
+                if member.name == name then
+                    classToken = member.class
+                    break
+                end
+            end
+        end
+        
         table.insert(list, {
             name = name,
-            class = nil,
+            class = classToken,
             category = "recent",
         })
     end
@@ -263,7 +300,8 @@ local function CreateNameRow(parent, yOffset, data)
     colorBar:SetSize(3, 20)
     colorBar:SetPoint("LEFT", 2, 0)
     if data.class then
-        colorBar:SetColorTexture(AM:GetClassColor(data.class))
+        local r, g, b = AM:GetClassColor(data.class)
+        colorBar:SetColorTexture(r, g, b)
     else
         colorBar:SetColorTexture(0.5, 0.5, 0.55)
     end
@@ -273,13 +311,28 @@ local function CreateNameRow(parent, yOffset, data)
     nameText:SetPoint("LEFT", 12, 0)
     nameText:SetText(data.name)
     if data.class then
-        nameText:SetTextColor(AM:GetClassColor(data.class))
+        local r, g, b = AM:GetClassColor(data.class)
+        nameText:SetTextColor(r, g, b)
     else
         nameText:SetTextColor(unpack(COLORS.normalText))
     end
     
-    -- Level (for guild members)
-    if data.online ~= nil then
+    -- Faction indicator for characters (or online status for guild)
+    if data.faction then
+        local myFaction = UnitFactionGroup("player")
+        if data.faction ~= myFaction then
+            local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            factionText:SetPoint("RIGHT", -10, 0)
+            if data.faction == "Horde" then
+                factionText:SetText("|cffFF0000H|r")
+            elseif data.faction == "Alliance" then
+                factionText:SetText("|cff0080FFA|r")
+            else
+                factionText:SetText("?")
+            end
+        end
+    elseif data.online ~= nil then
+        -- Guild member online status
         local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         levelText:SetPoint("RIGHT", -10, 0)
         if data.online then
@@ -308,7 +361,15 @@ local function CreateNameRow(parent, yOffset, data)
     -- Click to insert name
     row:SetScript("OnClick", function()
         if SendMailNameEditBox then
-            SendMailNameEditBox:SetText(data.name)
+            -- For cross-realm characters, use the full name with realm
+            local nameToInsert = data.name
+            if data.realm then
+                local myRealm = GetRealmName()
+                if data.realm ~= myRealm and not nameToInsert:find("-") then
+                    nameToInsert = nameToInsert .. "-" .. data.realm
+                end
+            end
+            SendMailNameEditBox:SetText(nameToInsert)
             SendMailNameEditBox:SetFocus()
         end
         if dropdownPanel then
@@ -417,6 +478,11 @@ function AddressBook:AttachToMailFrame()
         if dropdownPanel:IsShown() then
             dropdownPanel:Hide()
         else
+            -- Scan for characters when opening
+            if AM.ScanAccountCharacters then
+                AM:ScanAccountCharacters()
+            end
+            
             dropdownPanel:ClearAllPoints()
             dropdownPanel:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", -10, -5)
             dropdownPanel:Show()
