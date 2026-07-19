@@ -130,6 +130,17 @@ end
 -- Event handling
 -- ============================================================
 
+local lastRecipient = nil
+
+-- Hook SendMail to capture the recipient before it's cleared
+local originalSendMail = SendMail
+function SendMail(recipient, subject)
+    if recipient and recipient ~= "" then
+        lastRecipient = recipient
+    end
+    return originalSendMail(recipient, subject)
+end
+
 local mainFrame = CreateFrame("Frame")
 mainFrame:RegisterEvent("ADDON_LOADED")
 mainFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -151,9 +162,9 @@ mainFrame:SetScript("OnEvent", function(self, event, ...)
         AM:RegisterCharacter()
         
     elseif event == "MAIL_SEND_SUCCESS" then
-        local recipientName = SendMailNameEditBox and SendMailNameEditBox:GetText() or ""
-        if recipientName ~= "" then
-            AM:LogRecent(recipientName)
+        if lastRecipient and lastRecipient ~= "" then
+            AM:LogRecent(lastRecipient)
+            lastRecipient = nil
         end
         
     elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
