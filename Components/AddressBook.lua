@@ -184,9 +184,13 @@ local function CreateDropdownPanel()
     
     -- Refresh guild data when panel opens
     panel:SetScript("OnShow", function(self)
-        -- Force refresh guild roster data
-        if IsInGuild() then
-            GuildRoster()
+        -- Force refresh guild roster data (if available)
+        if IsInGuild and IsInGuild() then
+            local success, err = pcall(function()
+                if C_GuildInfo and C_GuildInfo.GuildRoster then
+                    C_GuildInfo.GuildRoster()
+                end
+            end)
         end
     end)
     
