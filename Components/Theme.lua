@@ -215,13 +215,15 @@ function Theme:OnLoad()
     if not AM.storage.profile.themeEnabled then return end
     if not AM.storage.profile.useModernUI then return end
     
-    -- Apply theme when mail opens
-    hooksecurefunc("MailFrame_OnShow", function()
-        if not themeApplied then
-            ApplyMailFrameTheme()
-            themeApplied = true
-        end
-    end)
+    -- Hook MailFrame OnShow script if the frame exists
+    if MailFrame then
+        MailFrame:HookScript("OnShow", function()
+            if not themeApplied then
+                ApplyMailFrameTheme()
+                themeApplied = true
+            end
+        end)
+    end
 end
 
 function Theme:OnMailboxOpen()

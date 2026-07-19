@@ -3,7 +3,7 @@
 ## Notes: Advanced mail management system with full interface replacement
 ## Category: Interface Enhancements
 ## Author: Vengeance
-## Version: 12.0.7.1
+## Version: 12.0.7.2
 ## SavedVariables: AbstractMailData
 ## IconTexture: Interface\AddOns\AbstractMail\icon.png
 
