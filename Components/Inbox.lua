@@ -622,10 +622,5 @@ end
 function Letters:OnLoad() end
 
 function Letters:OnMailboxOpen()
-    -- Refresh mail list when mailbox opens
-    C_Timer.After(0.3, function()
-        if self.RefreshList then
-            self:RefreshList()
-        end
-    end)
+    -- Refresh is handled by MailView:Show()
 end

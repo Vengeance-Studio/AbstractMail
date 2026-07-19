@@ -418,9 +418,14 @@ function MailView:Show()
     if not mainWindow then BuildWindow() end
     mainWindow:Show()
     
-    -- Refresh content
-    local letters = AM.components["Letters"]
-    if letters and letters.RefreshList then letters:RefreshList() end
+    -- Force mail data update
+    pcall(function() if CheckInbox then CheckInbox() end end)
+    
+    -- Refresh content after a delay to ensure mail data is loaded
+    C_Timer.After(0.3, function()
+        local letters = AM.components["Letters"]
+        if letters and letters.RefreshList then letters:RefreshList() end
+    end)
 end
 
 function MailView:Hide()
