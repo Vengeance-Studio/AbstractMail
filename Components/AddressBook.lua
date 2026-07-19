@@ -357,20 +357,35 @@ local function CreateNameRow(parent, yOffset, data)
     row:SetSize(270, 26)
     row:SetPoint("TOPLEFT", 5, -yOffset)
     
-    -- Class color indicator
-    local colorBar = row:CreateTexture(nil, "ARTWORK")
-    colorBar:SetSize(3, 20)
-    colorBar:SetPoint("LEFT", 2, 0)
-    if data.class then
-        local r, g, b = AM:GetClassColor(data.class)
-        colorBar:SetColorTexture(r, g, b)
+    -- For guild members, show online status dot on left
+    -- For others, show class color bar
+    if data.category == "guild" and data.online ~= nil then
+        -- Online status dot (left side)
+        local onlineDot = row:CreateTexture(nil, "OVERLAY")
+        onlineDot:SetSize(8, 8)
+        onlineDot:SetPoint("LEFT", 4, 0)
+        onlineDot:SetTexture("Interface\\Buttons\\WHITE8x8")
+        if data.online then
+            onlineDot:SetVertexColor(0, 0.95, 0.5)  -- Green for online
+        else
+            onlineDot:SetVertexColor(0.4, 0.4, 0.45)  -- Gray for offline
+        end
     else
-        colorBar:SetColorTexture(0.5, 0.5, 0.55)
+        -- Class color indicator bar
+        local colorBar = row:CreateTexture(nil, "ARTWORK")
+        colorBar:SetSize(3, 20)
+        colorBar:SetPoint("LEFT", 2, 0)
+        if data.class then
+            local r, g, b = AM:GetClassColor(data.class)
+            colorBar:SetColorTexture(r, g, b)
+        else
+            colorBar:SetColorTexture(0.5, 0.5, 0.55)
+        end
     end
     
     -- Name text
     local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    nameText:SetPoint("LEFT", 12, 0)
+    nameText:SetPoint("LEFT", 16, 0)
     nameText:SetText(data.name)
     if data.class then
         local r, g, b = AM:GetClassColor(data.class)
@@ -417,9 +432,11 @@ local function CreateNameRow(parent, yOffset, data)
         row.deleteBtn = deleteBtn
     end
     
-    -- Faction indicator for characters (or online status for guild)
+    -- Right side indicators
     local rightOffset = deleteBtn and -28 or -10
+    
     if data.faction then
+        -- Faction indicator for characters from opposite faction
         local myFaction = UnitFactionGroup("player")
         if data.faction ~= myFaction then
             local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -432,17 +449,12 @@ local function CreateNameRow(parent, yOffset, data)
                 factionText:SetText("?")
             end
         end
-    elseif data.online ~= nil then
-        -- Guild member online status (texture dot)
-        local onlineDot = row:CreateTexture(nil, "OVERLAY")
-        onlineDot:SetSize(8, 8)
-        onlineDot:SetPoint("RIGHT", rightOffset, 0)
-        onlineDot:SetTexture("Interface\\Buttons\\WHITE8x8")
-        if data.online then
-            onlineDot:SetVertexColor(0, 0.95, 0.5)  -- Green for online
-        else
-            onlineDot:SetVertexColor(0.4, 0.4, 0.45)  -- Gray for offline
-        end
+    elseif data.level then
+        -- Level display for guild members
+        local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        levelText:SetPoint("RIGHT", rightOffset, 0)
+        levelText:SetText(tostring(data.level))
+        levelText:SetTextColor(unpack(COLORS.dimText))
     end
     
     -- Hover effect
@@ -551,9 +563,20 @@ function AddressBook:RefreshList()
     
     -- Update status text
     if dropdownPanel and dropdownPanel.statusText then
-        local statusText = string.format("%d on line · %d total", 
-            #dataList > 0 and #dataList or 0,
-            #dataList)
+        local statusText
+        if currentTab == "GUILD" then
+            -- For guild, count online vs total
+            local onlineCount = 0
+            for _, data in ipairs(dataList) do
+                if data.online then
+                    onlineCount = onlineCount + 1
+                end
+            end
+            statusText = string.format("%d on line · %d total", onlineCount, #dataList)
+        else
+            -- For other tabs, just show count
+            statusText = string.format("%d on line · %d total", #dataList, #dataList)
+        end
         dropdownPanel.statusText:SetText(statusText)
     end
 end
