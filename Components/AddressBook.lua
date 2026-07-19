@@ -1,257 +1,428 @@
--- AbstractMail | Components/AddressBook.lua
--- Contact panel with tabs for characters, guild, and recent recipients
+-- AbstractMail | AddressBook.lua
+-- Dropdown address book panel for mail recipient selection
 
 local AM = AbstractMail
-local R = AM.Render
-local AddressBook = {}
-AM:AddComponent("AddressBook", AddressBook)
+AM.AddressBook = {}
+local AddressBook = AM.AddressBook
+
+local dropdownPanel = nil
+local searchBox = nil
+local contentFrame = nil
+local tabButtons = {}
+local currentTab = "CHARACTERS"
+
+local guildCache = {}
+local guildCacheTime = 0
+local GUILD_CACHE_TTL = 10
+
+-- Purple theme colors (TomoMail style)
+local COLORS = {
+    bg = { 0.08, 0.08, 0.12 },           -- Dark background
+    panel = { 0.10, 0.10, 0.15 },         -- Panel background
+    border = { 0.50, 0.25, 0.75 },        -- Purple border
+    primary = { 0.80, 0.27, 1.00 },       -- Bright purple (#CC44FF)
+    dimText = { 0.60, 0.60, 0.65 },       -- Dim text
+    normalText = { 0.90, 0.90, 0.92 },    -- Normal text
+}
 
 -- ============================================================
--- Local state
--- ============================================================
-
-local contactPanel = nil
-local contactButton = nil
-local isMailboxVisible = false
-local currentTab = "GUILD"
-
--- Guild roster cache
-local guildData = {}
-local guildDataTime = 0
-local GUILD_REFRESH_INTERVAL = 10
-
--- Row pooling
-local rowPool = {}
-local activeRowList = {}
-
--- ============================================================
--- Guild roster caching
+-- Guild caching
 -- ============================================================
 
 local function UpdateGuildCache()
-    guildData = {}
-    if not IsInGuild() then return end
-    
-    if C_GuildInfo and C_GuildInfo.GuildRoster then
-        C_GuildInfo.GuildRoster()
+    local now = GetTime()
+    if now - guildCacheTime < GUILD_CACHE_TTL then
+        return -- Cache still valid
     end
     
-    local playerName = UnitName("player")
-    local filterOnline = AM.storage.profile.guildFilterOnline
-    local memberCount = GetNumGuildMembers()
+    guildCache = {}
     
-    for i = 1, memberCount do
-        local name, _, _, level, _, _, _, _, online, _, classToken = GetGuildRosterInfo(i)
+    local numTotal, numOnline = GetNumGuildMembers()
+    if not numTotal or numTotal == 0 then return end
+    
+    for i = 1, numTotal do
+        local name, rank, rankIndex, level, class, zone, note, officernote, isOnline = GetGuildRosterInfo(i)
         if name then
             local shortName = strsplit("-", name)
-            if shortName ~= playerName then
-                if not filterOnline or online then
-                    local firstLetter = shortName:sub(1, 1):upper()
-                    if not guildData[firstLetter] then
-                        guildData[firstLetter] = {}
-                    end
-                    table.insert(guildData[firstLetter], {
-                        name = shortName,
-                        level = level or 0,
-                        class = classToken,
-                        online = online,
-                    })
-                end
-            end
+            table.insert(guildCache, {
+                name = shortName,
+                class = class,
+                level = level,
+                online = isOnline,
+            })
         end
     end
     
-    -- Sort each letter group
-    for _, group in pairs(guildData) do
-        table.sort(group, function(a, b)
-            if a.online ~= b.online then return a.online end
-            return a.name < b.name
-        end)
-    end
-    
-    guildDataTime = GetTime()
-end
-
-local function GetGuildRoster()
-    if not guildData or (GetTime() - guildDataTime) > GUILD_REFRESH_INTERVAL then
-        UpdateGuildCache()
-    end
-    return guildData
+    table.sort(guildCache, function(a, b) return a.name < b.name end)
+    guildCacheTime = now
 end
 
 -- ============================================================
--- Class resolution for mail sender coloring
--- ============================================================
-
-function AddressBook:LookupClass(senderName)
-    if not senderName or senderName == "" then return nil end
-    local cleanName = strsplit("-", senderName)
-    local lowerName = (cleanName or senderName):lower()
-    
-    -- Check account characters
-    if AM.storage and AM.storage.global and AM.storage.global.characters then
-        for _, entry in ipairs(AM.storage.global.characters) do
-            local charName, _, _, _, classToken = strsplit("|", entry)
-            if charName and classToken and charName:lower() == lowerName then
-                return classToken
-            end
-        end
-    end
-    
-    -- Check guild cache
-    local roster = GetGuildRoster()
-    if roster then
-        for _, letterGroup in pairs(roster) do
-            for _, member in ipairs(letterGroup) do
-                if member.name and member.class and member.name:lower() == lowerName then
-                    return member.class
-                end
-            end
-        end
-    end
-    
-    return nil
-end
-
--- ============================================================
--- Data providers for each tab
+-- Data providers
 -- ============================================================
 
 local function GetCharacterList()
-    local characters = AM.storage.global.characters
-    local realmName = GetRealmName()
-    local factionGroup = UnitFactionGroup("player")
-    local playerName = UnitName("player")
-    local results = {}
+    local list = {}
+    local myName = UnitName("player")
+    local myRealm = GetRealmName()
+    local myFaction = UnitFactionGroup("player")
     
-    for _, entry in ipairs(characters) do
-        local name, realm, faction, level, classToken = strsplit("|", entry)
-        if realm == realmName and faction == factionGroup and name ~= playerName then
-            table.insert(results, {
-                name = name,
-                level = tonumber(level) or 0,
-                class = classToken,
-                online = false,
-                dataSource = "character",
-            })
+    for _, char in ipairs(AM.storage.characters or {}) do
+        if char.faction == myFaction then
+            local displayName = strsplit("-", char.name)
+            if displayName ~= myName then
+                table.insert(list, {
+                    name = displayName,
+                    class = char.class,
+                    category = "character",
+                })
+            end
         end
     end
-    table.sort(results, function(a, b) return a.name < b.name end)
-    return results
+    
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
 end
 
 local function GetGuildList()
-    local roster = GetGuildRoster()
-    local results = {}
-    local sortedLetters = {}
+    UpdateGuildCache()
+    local list = {}
     
-    for letter in pairs(roster) do
-        table.insert(sortedLetters, letter)
-    end
-    table.sort(sortedLetters)
-    
-    for _, letter in ipairs(sortedLetters) do
-        -- Add letter header
-        table.insert(results, {
-            isHeaderRow = true,
-            letter = letter,
-            count = #roster[letter],
+    for _, member in ipairs(guildCache) do
+        table.insert(list, {
+            name = member.name,
+            class = member.class,
+            category = "guild",
+            online = member.online,
         })
-        for _, member in ipairs(roster[letter]) do
-            table.insert(results, {
-                name = member.name,
-                level = member.level,
-                class = member.class,
-                online = member.online,
-                dataSource = "guild",
-            })
-        end
     end
-    return results
+    
+    return list
 end
 
 local function GetRecentList()
-    local recentList = AM.storage.profile.recentList
-    local results = {}
+    local list = {}
     
-    for _, entry in ipairs(recentList) do
-        local name = strsplit("|", entry)
-        if name and name ~= "" then
-            table.insert(results, {
-                name = name,
-                level = 0,
-                class = nil,
-                online = false,
-                dataSource = "recent",
-            })
-        end
+    for _, name in ipairs(AM.storage.recentList or {}) do
+        table.insert(list, {
+            name = name,
+            class = nil,
+            category = "recent",
+        })
     end
-    return results
+    
+    return list
 end
 
 -- ============================================================
--- Row management
+-- UI Building
 -- ============================================================
 
-local ROW_HEIGHT = 22
-local HEADER_HEIGHT = 20
+local function CreateDropdownPanel()
+    local panel = CreateFrame("Frame", "AbstractMailAddressBook", UIParent, "BackdropTemplate")
+    panel:SetSize(300, 420)
+    panel:SetFrameStrata("DIALOG")
+    panel:SetFrameLevel(100)
+    panel:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 2,
+    })
+    panel:SetBackdropColor(unpack(COLORS.bg))
+    panel:SetBackdropBorderColor(unpack(COLORS.border))
+    panel:Hide()
+    
+    -- Close when clicking outside
+    panel:SetScript("OnHide", function(self)
+        if searchBox then searchBox:SetText("") end
+    end)
+    
+    -- Title
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", 0, -12)
+    title:SetText("AbstractMail")
+    title:SetTextColor(unpack(COLORS.primary))
+    
+    -- Close button
+    local closeBtn = CreateFrame("Button", nil, panel)
+    closeBtn:SetSize(20, 20)
+    closeBtn:SetPoint("TOPRIGHT", -8, -8)
+    local closeTxt = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    closeTxt:SetText("×")
+    closeTxt:SetPoint("CENTER")
+    closeTxt:SetTextColor(unpack(COLORS.dimText))
+    closeBtn:SetScript("OnEnter", function() closeTxt:SetTextColor(1, 1, 1) end)
+    closeBtn:SetScript("OnLeave", function() closeTxt:SetTextColor(unpack(COLORS.dimText)) end)
+    closeBtn:SetScript("OnClick", function() panel:Hide() end)
+    
+    -- Search box
+    local searchContainer = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    searchContainer:SetSize(280, 32)
+    searchContainer:SetPoint("TOP", 0, -40)
+    searchContainer:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 1,
+    })
+    searchContainer:SetBackdropColor(unpack(COLORS.panel))
+    searchContainer:SetBackdropBorderColor(0.3, 0.3, 0.35)
+    
+    searchBox = CreateFrame("EditBox", nil, searchContainer)
+    searchBox:SetSize(260, 28)
+    searchBox:SetPoint("LEFT", 10, 0)
+    searchBox:SetFontObject(GameFontNormal)
+    searchBox:SetTextColor(unpack(COLORS.normalText))
+    searchBox:SetAutoFocus(false)
+    searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    searchBox:SetScript("OnTextChanged", function() AddressBook:RefreshList() end)
+    
+    -- Tab buttons
+    local tabRow = CreateFrame("Frame", nil, panel)
+    tabRow:SetSize(280, 30)
+    tabRow:SetPoint("TOP", searchContainer, "BOTTOM", 0, -8)
+    
+    local tabDefs = {
+        { key = "CHARACTERS", label = AM:GetText("MY_CHARACTERS") or "My Chars" },
+        { key = "GUILD", label = AM:GetText("GUILD_ROSTER") or "Guild" },
+        { key = "RECENT", label = AM:GetText("RECENT_MAIL") or "Recent" },
+    }
+    
+    local tabWidth = 280 / 3
+    for i, def in ipairs(tabDefs) do
+        local btn = CreateFrame("Button", nil, tabRow, "BackdropTemplate")
+        btn:SetSize(tabWidth - 4, 28)
+        btn:SetPoint("LEFT", (i - 1) * tabWidth, 0)
+        btn:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 1,
+        })
+        btn:SetBackdropColor(unpack(COLORS.panel))
+        btn:SetBackdropBorderColor(0.25, 0.25, 0.30)
+        
+        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        btn.text:SetPoint("CENTER")
+        btn.text:SetText(def.label)
+        btn.text:SetTextColor(unpack(COLORS.dimText))
+        
+        btn._tabKey = def.key
+        btn:SetScript("OnClick", function(self)
+            AddressBook:SelectTab(self._tabKey)
+        end)
+        
+        tabButtons[i] = btn
+    end
+    
+    -- Content scroll frame
+    local scrollFrame = CreateFrame("ScrollFrame", nil, panel)
+    scrollFrame:SetPoint("TOPLEFT", tabRow, "BOTTOMLEFT", 0, -8)
+    scrollFrame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 50)
+    scrollFrame:EnableMouseWheel(true)
+    
+    contentFrame = CreateFrame("Frame", nil, scrollFrame)
+    contentFrame:SetSize(280, 10)
+    scrollFrame:SetScrollChild(contentFrame)
+    
+    scrollFrame:SetScript("OnMouseWheel", function(self, delta)
+        local maxScroll = math.max(contentFrame:GetHeight() - self:GetHeight(), 0)
+        local currentScroll = self:GetVerticalScroll()
+        local newScroll = math.max(0, math.min(currentScroll - (delta * 30), maxScroll))
+        self:SetVerticalScroll(newScroll)
+    end)
+    
+    -- Status text at bottom
+    local statusText = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    statusText:SetPoint("BOTTOM", 0, 12)
+    statusText:SetTextColor(unpack(COLORS.dimText))
+    panel.statusText = statusText
+    
+    -- Settings button at bottom
+    local settingsBtn = CreateFrame("Button", nil, panel)
+    settingsBtn:SetSize(80, 24)
+    settingsBtn:SetPoint("BOTTOMRIGHT", -10, 10)
+    settingsBtn.text = settingsBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    settingsBtn.text:SetText("Settings")
+    settingsBtn.text:SetPoint("CENTER")
+    settingsBtn.text:SetTextColor(unpack(COLORS.dimText))
+    settingsBtn:SetScript("OnEnter", function(s) s.text:SetTextColor(unpack(COLORS.primary)) end)
+    settingsBtn:SetScript("OnLeave", function(s) s.text:SetTextColor(unpack(COLORS.dimText)) end)
+    settingsBtn:SetScript("OnClick", function()
+        AM:ShowMessage("Settings panel coming soon!")
+    end)
+    
+    return panel
+end
 
-local function GetRow(parent, isHeader)
-    local row = table.remove(rowPool)
-    if row then
-        row:SetParent(parent)
-        row:Show()
-        return row
-    end
+local function CreateNameRow(parent, yOffset, data)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(270, 26)
+    row:SetPoint("TOPLEFT", 5, -yOffset)
     
-    -- Create new row
-    row = CreateFrame("Button", nil, parent)
-    row:SetHeight(isHeader and HEADER_HEIGHT or ROW_HEIGHT)
-    
-    if not isHeader then
-        R:AddHoverHighlight(row)
-        
-        row.nameLabel = R:CreateFontString(row, "normal")
-        row.nameLabel:SetPoint("LEFT", row, "LEFT", 12, 0)
-        row.nameLabel:SetJustifyH("LEFT")
-        
-        row.levelLabel = R:CreateFontString(row, "small")
-        row.levelLabel:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-        row.levelLabel:SetTextColor(unpack(R.PALETTE.dimText))
-        
-        row.statusDot = row:CreateTexture(nil, "OVERLAY")
-        row.statusDot:SetSize(6, 6)
-        row.statusDot:SetPoint("LEFT", row, "LEFT", 2, 0)
-        row.statusDot:Hide()
+    -- Class color indicator
+    local colorBar = row:CreateTexture(nil, "ARTWORK")
+    colorBar:SetSize(3, 20)
+    colorBar:SetPoint("LEFT", 2, 0)
+    if data.class then
+        colorBar:SetColorTexture(AM:GetClassColor(data.class))
     else
-        row.headerText = R:CreateFontString(row, "small")
-        row.headerText:SetPoint("LEFT", row, "LEFT", 8, 0)
-        row.headerText:SetTextColor(unpack(R.PALETTE.primary))
+        colorBar:SetColorTexture(0.5, 0.5, 0.55)
     end
+    
+    -- Name text
+    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    nameText:SetPoint("LEFT", 12, 0)
+    nameText:SetText(data.name)
+    if data.class then
+        nameText:SetTextColor(AM:GetClassColor(data.class))
+    else
+        nameText:SetTextColor(unpack(COLORS.normalText))
+    end
+    
+    -- Level (for guild members)
+    if data.online ~= nil then
+        local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        levelText:SetPoint("RIGHT", -10, 0)
+        if data.online then
+            levelText:SetText("●")
+            levelText:SetTextColor(0, 0.95, 0.5)
+        else
+            levelText:SetText("●")
+            levelText:SetTextColor(0.4, 0.4, 0.45)
+        end
+    end
+    
+    -- Hover effect
+    row:SetScript("OnEnter", function(self)
+        local bg = self:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0.15, 0.10, 0.20, 0.5)
+        self.hoverBg = bg
+    end)
+    row:SetScript("OnLeave", function(self)
+        if self.hoverBg then
+            self.hoverBg:Hide()
+            self.hoverBg = nil
+        end
+    end)
+    
+    -- Click to insert name
+    row:SetScript("OnClick", function()
+        if SendMailNameEditBox then
+            SendMailNameEditBox:SetText(data.name)
+            SendMailNameEditBox:SetFocus()
+        end
+        if dropdownPanel then
+            dropdownPanel:Hide()
+        end
+    end)
     
     return row
 end
 
-local function RecycleRows()
-    for _, row in ipairs(activeRowList) do
-        row:Hide()
-        row:ClearAllPoints()
-        if row.statusDot then row.statusDot:Hide() end
-        table.insert(rowPool, row)
+function AddressBook:SelectTab(tabKey)
+    currentTab = tabKey
+    
+    -- Update tab appearance
+    for i, btn in ipairs(tabButtons) do
+        if btn._tabKey == tabKey then
+            btn:SetBackdropColor(unpack(COLORS.primary))
+            btn:SetBackdropBorderColor(unpack(COLORS.primary))
+            btn.text:SetTextColor(1, 1, 1)
+        else
+            btn:SetBackdropColor(unpack(COLORS.panel))
+            btn:SetBackdropBorderColor(0.25, 0.25, 0.30)
+            btn.text:SetTextColor(unpack(COLORS.dimText))
+        end
     end
-    wipe(activeRowList)
+    
+    self:RefreshList()
 end
 
-function AddressBook:OnLoad() end
-
-function AddressBook:OnMailboxOpen()
-    if AM.storage.profile.displayGuild or AM.storage.profile.displayCharacters or AM.storage.profile.displayRecent then
-        -- Hook will be set up when panel is built
+function AddressBook:RefreshList()
+    if not contentFrame then return end
+    
+    -- Clear existing rows
+    local children = { contentFrame:GetChildren() }
+    for _, child in ipairs(children) do
+        child:Hide()
+        child:SetParent(nil)
+    end
+    
+    -- Get data based on current tab
+    local dataList = {}
+    if currentTab == "CHARACTERS" then
+        dataList = GetCharacterList()
+    elseif currentTab == "GUILD" then
+        dataList = GetGuildList()
+    elseif currentTab == "RECENT" then
+        dataList = GetRecentList()
+    end
+    
+    -- Filter by search
+    local searchQuery = (searchBox and searchBox:GetText() or ""):lower()
+    if searchQuery ~= "" then
+        local filtered = {}
+        for _, data in ipairs(dataList) do
+            if data.name:lower():find(searchQuery, 1, true) then
+                table.insert(filtered, data)
+            end
+        end
+        dataList = filtered
+    end
+    
+    -- Create rows
+    local yOffset = 0
+    for _, data in ipairs(dataList) do
+        CreateNameRow(contentFrame, yOffset, data)
+        yOffset = yOffset + 28
+    end
+    
+    contentFrame:SetHeight(math.max(yOffset, 10))
+    
+    -- Update status text
+    if dropdownPanel and dropdownPanel.statusText then
+        local statusText = string.format("%d on line · %d total", 
+            #dataList > 0 and #dataList or 0,
+            #dataList)
+        dropdownPanel.statusText:SetText(statusText)
     end
 end
 
-function AddressBook:OnMailboxClose()
-    if contactPanel then
-        contactPanel:Hide()
-    end
+-- ============================================================
+-- Attachment to mail frame
+-- ============================================================
+
+function AddressBook:AttachToMailFrame()
+    if not SendMailFrame or not SendMailNameEditBox then return end
+    if self.dropdownButton then return end -- Already attached
+    
+    -- Create dropdown button next to To: field
+    local btn = CreateFrame("Button", "AbstractMailDropdownButton", SendMailFrame)
+    btn:SetSize(20, 20)
+    btn:SetPoint("LEFT", SendMailNameEditBox, "RIGHT", 5, 0)
+    
+    -- Arrow icon
+    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon:SetAllPoints()
+    btn.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    btn.icon:SetVertexColor(unpack(COLORS.primary))
+    
+    btn:SetScript("OnEnter", function(s) s.icon:SetVertexColor(1, 1, 1) end)
+    btn:SetScript("OnLeave", function(s) s.icon:SetVertexColor(unpack(COLORS.primary)) end)
+    btn:SetScript("OnClick", function()
+        if not dropdownPanel then
+            dropdownPanel = CreateDropdownPanel()
+        end
+        
+        if dropdownPanel:IsShown() then
+            dropdownPanel:Hide()
+        else
+            dropdownPanel:ClearAllPoints()
+            dropdownPanel:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", -10, -5)
+            dropdownPanel:Show()
+            AddressBook:SelectTab("CHARACTERS")
+        end
+    end)
+    
+    self.dropdownButton = btn
 end

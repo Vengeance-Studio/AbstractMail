@@ -1,23 +1,13 @@
 ## Interface: 120100, 120007, 120005
 ## Title: Abstract Mail
-## Notes: Advanced mail management system with full interface replacement
+## Notes: Lightweight address book dropdown for WoW mail
 ## Category: Interface Enhancements
 ## Author: Vengeance
-## Version: 12.0.7.10
+## Version: 1.0.0
 ## SavedVariables: AbstractMailData
 ## IconTexture: Interface\AddOns\AbstractMail\icon.png
 
 Locales\enUS.lua
-
 Database.lua
 Core.lua
-UIBuilder.lua
-
 Components\AddressBook.lua
-Components\AutoComplete.lua
-Components\Theme.lua
-Components\MailWindow.lua
-Components\Inbox.lua
-Components\Compose.lua
-
-Settings.lua
