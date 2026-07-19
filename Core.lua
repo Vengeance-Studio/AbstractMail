@@ -5,7 +5,7 @@ local ADDON_NAME = "AbstractMail"
 AbstractMail = AbstractMail or {}
 local AM = AbstractMail
 
-AM.version = "1.0.0"
+AM.version = GetAddOnMetadata(ADDON_NAME, "Version") or "1.0.0"
 AM.storage = nil
 local T = {}
 
