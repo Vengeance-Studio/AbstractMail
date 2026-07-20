@@ -358,6 +358,7 @@ local function CreateSettingsPanel()
     local closeTxt = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     closeTxt:SetText("×")
     closeTxt:SetPoint("CENTER")
+    closeTxt:SetScale(1.5)  -- Make X larger
     closeTxt:SetTextColor(unpack(COLORS.dimText))
     closeBtn:SetScript("OnEnter", function() closeTxt:SetTextColor(1, 1, 1) end)
     closeBtn:SetScript("OnLeave", function() closeTxt:SetTextColor(unpack(COLORS.dimText)) end)
@@ -569,6 +570,7 @@ local function CreateDropdownPanel()
     local closeTxt = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     closeTxt:SetText("×")
     closeTxt:SetPoint("CENTER")
+    closeTxt:SetScale(1.5)  -- Make X larger
     closeTxt:SetTextColor(unpack(COLORS.dimText))
     closeBtn:SetScript("OnEnter", function() closeTxt:SetTextColor(1, 1, 1) end)
     closeBtn:SetScript("OnLeave", function() closeTxt:SetTextColor(unpack(COLORS.dimText)) end)
@@ -731,6 +733,7 @@ local function CreateNameRow(parent, yOffset, data)
         local deleteTxt = deleteBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         deleteTxt:SetText("×")
         deleteTxt:SetPoint("CENTER")
+        deleteTxt:SetScale(1.3)  -- Make X larger
         deleteTxt:SetTextColor(0.5, 0.5, 0.55)
         
         deleteBtn:SetScript("OnEnter", function(self)
