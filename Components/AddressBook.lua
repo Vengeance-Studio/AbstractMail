@@ -304,7 +304,7 @@ local function CreateDropdownPanel()
     
     -- Close button
     local closeBtn = CreateFrame("Button", nil, panel)
-    closeBtn:SetSize(36, 36)
+    closeBtn:SetSize(48, 48)
     closeBtn:SetPoint("TOPRIGHT", -8, -8)
     local closeTxt = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     closeTxt:SetText("×")
