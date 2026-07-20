@@ -15,11 +15,11 @@ local guildCache = {}
 local guildCacheTime = 0
 local GUILD_CACHE_TTL = 30
 
--- Purple theme colors (TomoMail style)
+-- Theme colors
 local COLORS = {
-    bg = { 0.08, 0.08, 0.12 },           -- Dark background
+    bg = { 24/255, 21/255, 18/255 },     -- Dark background #181512
     panel = { 0.10, 0.10, 0.15 },         -- Panel background
-    border = { 0.50, 0.25, 0.75 },        -- Purple border
+    border = { 0.50, 0.25, 0.75 },        -- Default border (overridden by class color)
     primary = { 0.80, 0.27, 1.00 },       -- Bright purple (#CC44FF)
     dimText = { 0.60, 0.60, 0.65 },       -- Dim text
     normalText = { 0.90, 0.90, 0.92 },    -- Normal text
@@ -262,7 +262,11 @@ local function CreateDropdownPanel()
         edgeSize = 2,
     })
     panel:SetBackdropColor(unpack(COLORS.bg))
-    panel:SetBackdropBorderColor(unpack(COLORS.border))
+    
+    -- Use player's class color for border
+    local _, playerClass = UnitClass("player")
+    local classR, classG, classB = AM:GetClassColor(playerClass)
+    panel:SetBackdropBorderColor(classR, classG, classB)
     panel:Hide()
     
     -- Close when clicking outside
