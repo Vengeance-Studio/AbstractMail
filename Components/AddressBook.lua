@@ -91,12 +91,25 @@ local function UpdateGuildCache()
         if name then
             local shortName, realm = strsplit("-", name)
             local classToken = GetClassTokenFromName(class)
+            
+            -- Try to determine faction for cross-faction guild support
+            local faction = nil
+            if isOnline then
+                -- For online members, try to query their faction
+                local unitName = realm and (shortName .. "-" .. realm) or shortName
+                local unitFaction = UnitFactionGroup(unitName)
+                if unitFaction then
+                    faction = unitFaction
+                end
+            end
+            
             table.insert(guildCache, {
                 name = shortName,
-                realm = realm,  -- Store realm for cross-realm handling
+                realm = realm,
                 class = classToken,
                 level = level,
                 online = isOnline,
+                faction = faction,  -- May be nil for offline players
             })
         end
     end
@@ -149,15 +162,17 @@ local function GetGuildList()
     for _, member in ipairs(guildCache) do
         table.insert(list, {
             name = member.name,
-            realm = member.realm,  -- Pass realm for cross-realm mail
+            realm = member.realm,
             class = member.class,
             category = "guild",
             online = member.online,
             level = member.level,
+            faction = member.faction,  -- May be nil if unknown
         })
     end
     
     return list
+end
 end
 
 local function GetRecentList()
@@ -438,8 +453,32 @@ local function CreateNameRow(parent, yOffset, data)
     -- Right side indicators
     local rightOffset = deleteBtn and -28 or -10
     
-    if data.faction then
-        -- Faction indicator for characters from opposite faction
+    if data.category == "guild" then
+        -- Guild members: Show level and faction (if opposite faction)
+        if data.level then
+            local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            levelText:SetPoint("RIGHT", rightOffset, 0)
+            levelText:SetText(tostring(data.level))
+            levelText:SetTextColor(unpack(COLORS.dimText))
+        end
+        
+        -- Show faction indicator if cross-faction
+        if data.faction then
+            local myFaction = UnitFactionGroup("player")
+            if data.faction ~= myFaction then
+                local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                factionText:SetPoint("RIGHT", rightOffset - 22, 0)
+                if data.faction == "Horde" then
+                    factionText:SetText("|cffFF0000H|r")
+                elseif data.faction == "Alliance" then
+                    factionText:SetText("|cff0080FFA|r")
+                else
+                    factionText:SetText("?")
+                end
+            end
+        end
+    elseif data.faction then
+        -- For character alts: Show faction indicator only (if opposite faction)
         local myFaction = UnitFactionGroup("player")
         if data.faction ~= myFaction then
             local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -452,12 +491,6 @@ local function CreateNameRow(parent, yOffset, data)
                 factionText:SetText("?")
             end
         end
-    elseif data.level then
-        -- Level display for guild members
-        local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        levelText:SetPoint("RIGHT", rightOffset, 0)
-        levelText:SetText(tostring(data.level))
-        levelText:SetTextColor(unpack(COLORS.dimText))
     end
     
     -- Hover effect
