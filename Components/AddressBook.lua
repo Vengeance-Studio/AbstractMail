@@ -316,7 +316,7 @@ local settingsPanel = nil
 
 local function CreateSettingsPanel()
     local panel = CreateFrame("Frame", "AbstractMailSettings", UIParent, "BackdropTemplate")
-    panel:SetSize(350, 260)
+    panel:SetSize(350, 300)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
     panel:SetFrameLevel(110)
