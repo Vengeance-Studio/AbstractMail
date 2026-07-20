@@ -585,10 +585,10 @@ function AddressBook:SelectTab(tabKey)
     local _, playerClass = UnitClass("player")
     local classR, classG, classB = AM:GetClassColor(playerClass)
     
-    -- Use dark grey text for lighter class colors (better readability)
+    -- Use lighter grey text for lighter class colors (better readability)
     local textR, textG, textB = 1, 1, 1  -- Default white
     if playerClass == "PRIEST" or playerClass == "ROGUE" or playerClass == "MONK" then
-        textR, textG, textB = 0.2, 0.2, 0.2  -- Dark grey
+        textR, textG, textB = 0.6, 0.6, 0.651  -- #9999A6
     end
     
     -- Update tab appearance
