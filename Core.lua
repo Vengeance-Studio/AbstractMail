@@ -5,7 +5,6 @@ local ADDON_NAME = "AbstractMail"
 AbstractMail = AbstractMail or {}
 local AM = AbstractMail
 
-AM.version = GetAddOnMetadata(ADDON_NAME, "Version") or "1.0.0"
 AM.storage = nil
 local T = {}
 
@@ -153,8 +152,6 @@ mainFrame:SetScript("OnEvent", function(self, event, ...)
         if addonName == ADDON_NAME then
             T = AbstractMailLocale or {}
             SetupDatabase()
-            
-            AM:ShowMessage("v" .. AM.version .. " loaded. Address book enabled.")
             mainFrame:UnregisterEvent("ADDON_LOADED")
         end
         
