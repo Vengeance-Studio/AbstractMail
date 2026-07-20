@@ -361,7 +361,7 @@ local function CreateDropdownPanel()
         btn:SetBackdropColor(unpack(COLORS.panel))
         btn:SetBackdropBorderColor(0.25, 0.25, 0.30)
         
-        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         btn.text:SetPoint("CENTER")
         btn.text:SetText(def.label)
         btn.text:SetTextColor(unpack(COLORS.dimText))
