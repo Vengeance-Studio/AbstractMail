@@ -709,7 +709,7 @@ function AddressBook:AttachToMailFrame()
     -- Friends/Social icon
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
-    btn.icon:SetTexture("Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon")
+    btn.icon:SetTexture("Interface\\FriendsFrame\\UI-Toast-ChatInviteIcon")
     btn.icon:SetVertexColor(0.8, 0.8, 0.8)  -- Neutral grey
     
     btn:SetScript("OnEnter", function(s) s.icon:SetVertexColor(1, 1, 1) end)
