@@ -515,18 +515,15 @@ local function CreateNameRow(parent, yOffset, data)
             end
         end
     elseif data.faction then
-        -- For character alts: Show faction indicator only (if opposite faction)
-        local myFaction = UnitFactionGroup("player")
-        if data.faction ~= myFaction then
-            local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            factionText:SetPoint("RIGHT", rightOffset, 0)
-            if data.faction == "Horde" then
-                factionText:SetText("|cffFF0000H|r")
-            elseif data.faction == "Alliance" then
-                factionText:SetText("|cff0080FFA|r")
-            else
-                factionText:SetText("?")
-            end
+        -- For character alts: Show faction indicator for all characters
+        local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        factionText:SetPoint("RIGHT", rightOffset, 0)
+        if data.faction == "Horde" then
+            factionText:SetText("|cffFF0000H|r")
+        elseif data.faction == "Alliance" then
+            factionText:SetText("|cff0080FFA|r")
+        else
+            factionText:SetText("?")
         end
     end
     
