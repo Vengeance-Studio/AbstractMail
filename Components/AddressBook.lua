@@ -18,7 +18,7 @@ local GUILD_CACHE_TTL = 30
 -- Theme colors
 local COLORS = {
     bg = { 24/255, 21/255, 18/255 },     -- Dark background #181512
-    panel = { 20/255, 20/255, 20/255 },   -- Panel background #141414
+    panel = { 28/255, 28/255, 28/255 },   -- Panel background #1C1C1C
     border = { 0.50, 0.25, 0.75 },        -- Default border (overridden by class color)
     primary = { 0.80, 0.27, 1.00 },       -- Bright purple (#CC44FF)
     dimText = { 0.60, 0.60, 0.65 },       -- Dim text
@@ -325,7 +325,7 @@ local function CreateDropdownPanel()
         edgeSize = 1,
     })
     searchContainer:SetBackdropColor(unpack(COLORS.panel))
-    searchContainer:SetBackdropBorderColor(0.3, 0.3, 0.35)
+    searchContainer:SetBackdropBorderColor(0.4, 0.4, 0.451)  -- #666673
     
     searchBox = CreateFrame("EditBox", nil, searchContainer)
     searchBox:SetSize(260, 28)
@@ -360,7 +360,7 @@ local function CreateDropdownPanel()
             edgeSize = 1,
         })
         btn:SetBackdropColor(unpack(COLORS.panel))
-        btn:SetBackdropBorderColor(0.25, 0.25, 0.30)
+        btn:SetBackdropBorderColor(0.4, 0.4, 0.451)  -- #666673
         
         btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         btn.text:SetPoint("CENTER")
@@ -601,7 +601,7 @@ function AddressBook:SelectTab(tabKey)
             btn.text:SetTextColor(textR, textG, textB)
         else
             btn:SetBackdropColor(unpack(COLORS.panel))
-            btn:SetBackdropBorderColor(0.25, 0.25, 0.30)
+            btn:SetBackdropBorderColor(0.4, 0.4, 0.451)  -- #666673
             btn.text:SetTextColor(unpack(COLORS.dimText))
         end
     end
