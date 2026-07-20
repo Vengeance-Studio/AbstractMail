@@ -304,7 +304,7 @@ local function CreateDropdownPanel()
     
     -- Close button
     local closeBtn = CreateFrame("Button", nil, panel)
-    closeBtn:SetSize(20, 20)
+    closeBtn:SetSize(24, 24)
     closeBtn:SetPoint("TOPRIGHT", -8, -8)
     local closeTxt = closeBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     closeTxt:SetText("×")
@@ -460,7 +460,7 @@ local function CreateNameRow(parent, yOffset, data)
     local deleteBtn = nil
     if data.category == "character" or data.category == "recent" then
         deleteBtn = CreateFrame("Button", nil, row)
-        deleteBtn:SetSize(18, 18)
+        deleteBtn:SetSize(22, 22)
         deleteBtn:SetPoint("RIGHT", -5, 0)
         
         local deleteTxt = deleteBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
