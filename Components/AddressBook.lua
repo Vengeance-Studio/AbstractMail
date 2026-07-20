@@ -588,7 +588,7 @@ function AddressBook:SelectTab(tabKey)
     -- Use lighter grey text for lighter class colors (better readability)
     local textR, textG, textB = 1, 1, 1  -- Default white
     if playerClass == "PRIEST" or playerClass == "ROGUE" or playerClass == "MONK" then
-        textR, textG, textB = 0.6, 0.6, 0.651  -- #9999A6
+        textR, textG, textB = 0.102, 0.102, 0.149  -- #1A1A26
     end
     
     -- Update tab appearance
