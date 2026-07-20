@@ -87,19 +87,58 @@ local function UpdateGuildCache()
     if not numTotal or numTotal == 0 then return end
     
     for i = 1, numTotal do
-        local name, rank, rankIndex, level, class, zone, note, officernote, isOnline = GetGuildRosterInfo(i)
+        -- GetGuildRosterInfo returns many values, including guid
+        local name, rank, rankIndex, level, class, zone, note, officernote, isOnline, status, classFileName, 
+              achievementPoints, achievementRank, isMobile, canSoR, repStanding, guid = GetGuildRosterInfo(i)
+        
         if name then
             local shortName, realm = strsplit("-", name)
             local classToken = GetClassTokenFromName(class)
             
-            -- Try to determine faction for cross-faction guild support
+            -- Get faction from guid
             local faction = nil
-            if isOnline then
-                -- For online members, try to query their faction
-                local unitName = realm and (shortName .. "-" .. realm) or shortName
-                local unitFaction = UnitFactionGroup(unitName)
-                if unitFaction then
-                    faction = unitFaction
+            if guid then
+                -- GetPlayerInfoByGUID returns: locClass, engClass, locRace, engRace, sex, name, realm, and possibly faction
+                local _, _, _, race, _, _, _, factionGroup = GetPlayerInfoByGUID(guid)
+                
+                if factionGroup then
+                    -- Modern WoW returns faction directly
+                    faction = factionGroup
+                elseif race then
+                    -- Fallback: Determine from race name
+                    -- These races are always one faction
+                    local allianceRaces = {"Human", "Dwarf", "Night Elf", "Gnome", "Draenei", "Worgen", 
+                                           "Void Elf", "Lightforged Draenei", "Kul Tiran", "Dark Iron Dwarf", "Mechagnome"}
+                    local hordeRaces = {"Orc", "Undead", "Tauren", "Troll", "Goblin", "Blood Elf", 
+                                       "Nightborne", "Highmountain Tauren", "Zandalari Troll", "Vulpera", "Mag'har Orc"}
+                    
+                    for _, raceName in ipairs(allianceRaces) do
+                        if race == raceName then
+                            faction = "Alliance"
+                            break
+                        end
+                    end
+                    
+                    if not faction then
+                        for _, raceName in ipairs(hordeRaces) do
+                            if race == raceName then
+                                faction = "Horde"
+                                break
+                            end
+                        end
+                    end
+                    
+                    -- For neutral races (Pandaren, Dracthyr, Earthen), parse GUID
+                    if not faction and (race == "Pandaren" or race == "Dracthyr" or race == "Earthen") then
+                        -- Player GUIDs have faction encoded: Player-[server]-[playerID]
+                        -- We need to check the faction bit in the GUID
+                        -- For now, we can try to query if they're online
+                        if isOnline then
+                            local unitName = realm and (shortName .. "-" .. realm) or shortName
+                            faction = UnitFactionGroup(unitName)
+                        end
+                        -- If still nil and offline, we can't determine faction for neutral races
+                    end
                 end
             end
             
@@ -109,7 +148,7 @@ local function UpdateGuildCache()
                 class = classToken,
                 level = level,
                 online = isOnline,
-                faction = faction,  -- May be nil for offline players
+                faction = faction,
             })
         end
     end
@@ -172,7 +211,6 @@ local function GetGuildList()
     end
     
     return list
-end
 end
 
 local function GetRecentList()
