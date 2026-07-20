@@ -18,7 +18,7 @@ local GUILD_CACHE_TTL = 30
 -- Theme colors
 local COLORS = {
     bg = { 24/255, 21/255, 18/255 },     -- Dark background #181512
-    panel = { 0.10, 0.10, 0.15 },         -- Panel background
+    panel = { 20/255, 20/255, 20/255 },   -- Panel background #141414
     border = { 0.50, 0.25, 0.75 },        -- Default border (overridden by class color)
     primary = { 0.80, 0.27, 1.00 },       -- Bright purple (#CC44FF)
     dimText = { 0.60, 0.60, 0.65 },       -- Dim text
