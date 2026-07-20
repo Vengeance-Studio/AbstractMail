@@ -681,10 +681,13 @@ function AddressBook:RefreshList()
                     onlineCount = onlineCount + 1
                 end
             end
-            statusText = string.format("%d on line · %d total", onlineCount, #dataList)
+            statusText = string.format("%d online · %d total", onlineCount, #dataList)
+        elseif currentTab == "CHARACTERS" then
+            -- For characters, none are online (current char is excluded from list)
+            statusText = string.format("%d total", #dataList)
         else
-            -- For other tabs, just show count
-            statusText = string.format("%d on line · %d total", #dataList, #dataList)
+            -- For recent, just show count
+            statusText = string.format("%d total", #dataList)
         end
         dropdownPanel.statusText:SetText(statusText)
     end
