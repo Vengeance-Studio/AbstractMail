@@ -289,6 +289,13 @@ local function CreateDropdownPanel()
                     C_GuildInfo.GuildRoster()
                 end
             end)
+            -- Force cache refresh after a brief delay to allow roster data to load
+            C_Timer.After(0.5, function()
+                guildCacheTime = 0  -- Force cache refresh
+                if currentTab == "GUILD" and AddressBook.RefreshList then
+                    AddressBook:RefreshList()
+                end
+            end)
         end
     end)
     
@@ -329,7 +336,11 @@ local function CreateDropdownPanel()
     searchBox:SetTextColor(unpack(COLORS.normalText))
     searchBox:SetAutoFocus(false)
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    searchBox:SetScript("OnTextChanged", function() AddressBook:RefreshList() end)
+    searchBox:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then  -- Only refresh on user input, not programmatic changes
+            AddressBook:RefreshList()
+        end
+    end)
     
     -- Tab buttons
     local tabRow = CreateFrame("Frame", nil, panel)
@@ -619,7 +630,7 @@ function AddressBook:RefreshList()
     if searchQuery ~= "" then
         local filtered = {}
         for _, data in ipairs(dataList) do
-            if data.name:lower():find(searchQuery, 1, true) then
+            if data.name and data.name:lower():find(searchQuery, 1, true) then
                 table.insert(filtered, data)
             end
         end
