@@ -47,7 +47,6 @@ local function SetupDatabase()
     if not AbstractMailData.settings then
         AbstractMailData.settings = {
             colorScheme = "class",
-            fontSize = "medium",
         }
     end
     

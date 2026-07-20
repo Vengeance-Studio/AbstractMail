@@ -65,15 +65,6 @@ local COLORS = {
     normalText = { 0.90, 0.90, 0.92 },
 }
 
--- Font sizes
-local FONT_SIZES = {
-    small = { name = "Small", title = 13, label = 11, text = 10 },
-    medium = { name = "Medium", title = 15, label = 13, text = 11 },
-    large = { name = "Large", title = 18, label = 15, text = 13 },
-}
-
-local currentFontSize = "medium"
-
 -- Apply color scheme based on settings
 local function ApplyColorScheme(schemeName)
     local scheme = COLOR_SCHEMES[schemeName] or COLOR_SCHEMES.class
@@ -325,7 +316,7 @@ local settingsPanel = nil
 
 local function CreateSettingsPanel()
     local panel = CreateFrame("Frame", "AbstractMailSettings", UIParent, "BackdropTemplate")
-    panel:SetSize(350, 300)
+    panel:SetSize(350, 260)
     panel:SetPoint("CENTER")
     panel:SetFrameStrata("DIALOG")
     panel:SetFrameLevel(110)
@@ -423,82 +414,11 @@ local function CreateSettingsPanel()
         yOffset = yOffset - 32
     end
     
-    -- Font Size Section
-    local fontLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fontLabel:SetPoint("TOPLEFT", 20, yOffset - 10)
-    fontLabel:SetText("Font Size:")
-    fontLabel:SetTextColor(unpack(COLORS.normalText))
-    
-    yOffset = yOffset - 35
-    local fontButtons = {}
-    local fontSizes = {"small", "medium", "large"}
-    
-    for i, key in ipairs(fontSizes) do
-        local size = FONT_SIZES[key]
-        local btn = CreateFrame("Button", nil, panel, "BackdropTemplate")
-        btn:SetSize(95, 28)
-        btn:SetPoint("TOPLEFT", 20 + (i-1) * 100, yOffset)
-        btn:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8x8",
-            edgeFile = "Interface\\Buttons\\WHITE8x8",
-            edgeSize = 1,
-        })
-        btn:SetBackdropColor(unpack(COLORS.panel))
-        btn:SetBackdropBorderColor(0.4, 0.4, 0.451)
-        
-        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        btn.text:SetPoint("CENTER")
-        btn.text:SetText(size.name)
-        btn.text:SetTextColor(unpack(COLORS.normalText))
-        
-        btn._sizeKey = key
-        btn:SetScript("OnClick", function(self)
-            AM.storage.settings.fontSize = self._sizeKey
-            currentFontSize = self._sizeKey
-            
-            -- Update all button appearances
-            for _, b in ipairs(fontButtons) do
-                if b._sizeKey == self._sizeKey then
-                    b:SetBackdropBorderColor(unpack(COLORS.primary))
-                    b:SetBackdropColor(unpack(COLORS.primary))
-                    b.text:SetTextColor(1, 1, 1)
-                else
-                    b:SetBackdropBorderColor(0.4, 0.4, 0.451)
-                    b:SetBackdropColor(unpack(COLORS.panel))
-                    b.text:SetTextColor(unpack(COLORS.normalText))
-                end
-            end
-            
-            -- Refresh main panel if open
-            if dropdownPanel and dropdownPanel:IsShown() then
-                dropdownPanel:Hide()
-                dropdownPanel = nil
-            end
-            
-            AM:ShowMessage("Settings saved! Reopen the address book to see changes.")
-        end)
-        
-        fontButtons[i] = btn
-    end
-    
     -- Function to update selections based on current settings
     panel.UpdateSelections = function()
         local currentScheme = AM.storage.settings.colorScheme or "class"
         for _, btn in ipairs(schemeButtons) do
             if btn._schemeKey == currentScheme then
-                btn:SetBackdropBorderColor(unpack(COLORS.primary))
-                btn:SetBackdropColor(unpack(COLORS.primary))
-                btn.text:SetTextColor(1, 1, 1)
-            else
-                btn:SetBackdropBorderColor(0.4, 0.4, 0.451)
-                btn:SetBackdropColor(unpack(COLORS.panel))
-                btn.text:SetTextColor(unpack(COLORS.normalText))
-            end
-        end
-        
-        local currentSize = AM.storage.settings.fontSize or "medium"
-        for _, btn in ipairs(fontButtons) do
-            if btn._sizeKey == currentSize then
                 btn:SetBackdropBorderColor(unpack(COLORS.primary))
                 btn:SetBackdropColor(unpack(COLORS.primary))
                 btn.text:SetTextColor(1, 1, 1)
@@ -557,7 +477,6 @@ local function CreateDropdownPanel()
     end)
     
     -- Title (class-colored)
-    local sizes = FONT_SIZES[currentFontSize]
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOP", 0, -12)
     title:SetText("AbstractMail")
@@ -712,7 +631,6 @@ local function CreateNameRow(parent, yOffset, data)
     end
     
     -- Name text
-    local sizes = FONT_SIZES[currentFontSize]
     local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     nameText:SetPoint("LEFT", 16, 0)
     nameText:SetText(data.name)
@@ -968,7 +886,6 @@ function AddressBook:Init()
     -- Load and apply saved settings
     if AM.storage and AM.storage.settings then
         local scheme = AM.storage.settings.colorScheme or "class"
-        currentFontSize = AM.storage.settings.fontSize or "medium"
         ApplyColorScheme(scheme)
     end
 end
