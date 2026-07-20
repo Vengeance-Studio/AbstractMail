@@ -296,11 +296,11 @@ local function CreateDropdownPanel()
         end
     end)
     
-    -- Title
+    -- Title (class-colored)
     local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOP", 0, -12)
     title:SetText("AbstractMail")
-    title:SetTextColor(unpack(COLORS.primary))
+    title:SetTextColor(classR, classG, classB)
     
     -- Close button
     local closeBtn = CreateFrame("Button", nil, panel)
@@ -581,11 +581,15 @@ end
 function AddressBook:SelectTab(tabKey)
     currentTab = tabKey
     
+    -- Get player's class color for highlights
+    local _, playerClass = UnitClass("player")
+    local classR, classG, classB = AM:GetClassColor(playerClass)
+    
     -- Update tab appearance
     for i, btn in ipairs(tabButtons) do
         if btn._tabKey == tabKey then
-            btn:SetBackdropColor(unpack(COLORS.primary))
-            btn:SetBackdropBorderColor(unpack(COLORS.primary))
+            btn:SetBackdropColor(classR, classG, classB)
+            btn:SetBackdropBorderColor(classR, classG, classB)
             btn.text:SetTextColor(1, 1, 1)
         else
             btn:SetBackdropColor(unpack(COLORS.panel))
