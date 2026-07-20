@@ -98,46 +98,39 @@ local function UpdateGuildCache()
             -- Get faction from guid
             local faction = nil
             if guid then
-                -- GetPlayerInfoByGUID returns: locClass, engClass, locRace, engRace, sex, name, realm, and possibly faction
-                local _, _, _, race, _, _, _, factionGroup = GetPlayerInfoByGUID(guid)
+                -- Try GetPlayerInfoByGUID - returns: locClass, engClass, locRace, engRace, sex, name, realm
+                local _, engClass, _, engRace, sex, playerName, playerRealm = GetPlayerInfoByGUID(guid)
                 
-                if factionGroup then
-                    -- Modern WoW returns faction directly
-                    faction = factionGroup
-                elseif race then
-                    -- Fallback: Determine from race name
-                    -- These races are always one faction
-                    local allianceRaces = {"Human", "Dwarf", "Night Elf", "Gnome", "Draenei", "Worgen", 
-                                           "Void Elf", "Lightforged Draenei", "Kul Tiran", "Dark Iron Dwarf", "Mechagnome"}
-                    local hordeRaces = {"Orc", "Undead", "Tauren", "Troll", "Goblin", "Blood Elf", 
-                                       "Nightborne", "Highmountain Tauren", "Zandalari Troll", "Vulpera", "Mag'har Orc"}
+                if engRace then
+                    -- Remove spaces and convert to lowercase for reliable matching
+                    local raceKey = engRace:gsub(" ", ""):lower()
                     
-                    for _, raceName in ipairs(allianceRaces) do
-                        if race == raceName then
-                            faction = "Alliance"
-                            break
-                        end
-                    end
+                    -- Use lowercase race names without spaces for matching
+                    local allianceRaces = {
+                        ["human"] = true, ["dwarf"] = true, ["nightelf"] = true, ["gnome"] = true, 
+                        ["draenei"] = true, ["worgen"] = true, ["voidelf"] = true, 
+                        ["lightforgeddraenei"] = true, ["kultiran"] = true, 
+                        ["darkirondwarf"] = true, ["mechagnome"] = true
+                    }
+                    local hordeRaces = {
+                        ["orc"] = true, ["scourge"] = true, ["undead"] = true, ["tauren"] = true, 
+                        ["troll"] = true, ["goblin"] = true, ["bloodelf"] = true,
+                        ["nightborne"] = true, ["highmountaintauren"] = true, 
+                        ["zandalari"] = true, ["zandalaritroll"] = true, ["vulpera"] = true, 
+                        ["magharorc"] = true, ["maghar"] = true
+                    }
                     
-                    if not faction then
-                        for _, raceName in ipairs(hordeRaces) do
-                            if race == raceName then
-                                faction = "Horde"
-                                break
-                            end
-                        end
-                    end
-                    
-                    -- For neutral races (Pandaren, Dracthyr, Earthen), parse GUID
-                    if not faction and (race == "Pandaren" or race == "Dracthyr" or race == "Earthen") then
-                        -- Player GUIDs have faction encoded: Player-[server]-[playerID]
-                        -- We need to check the faction bit in the GUID
-                        -- For now, we can try to query if they're online
+                    if allianceRaces[raceKey] then
+                        faction = "Alliance"
+                    elseif hordeRaces[raceKey] then
+                        faction = "Horde"
+                    else
+                        -- Neutral races (Pandaren, Dracthyr, Earthen) or unknown
+                        -- Try to query if they're online
                         if isOnline then
                             local unitName = realm and (shortName .. "-" .. realm) or shortName
                             faction = UnitFactionGroup(unitName)
                         end
-                        -- If still nil and offline, we can't determine faction for neutral races
                     end
                 end
             end
