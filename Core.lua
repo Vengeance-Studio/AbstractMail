@@ -44,6 +44,12 @@ local function SetupDatabase()
     if not AbstractMailData.recentList then
         AbstractMailData.recentList = {}
     end
+    if not AbstractMailData.settings then
+        AbstractMailData.settings = {
+            colorScheme = "class",
+            fontSize = "medium",
+        }
+    end
     
     AM.storage = AbstractMailData
 end

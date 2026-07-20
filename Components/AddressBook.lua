@@ -15,15 +15,83 @@ local guildCache = {}
 local guildCacheTime = 0
 local GUILD_CACHE_TTL = 30
 
--- Theme colors
-local COLORS = {
-    bg = { 24/255, 21/255, 18/255 },     -- Dark background #181512
-    panel = { 28/255, 28/255, 28/255 },   -- Panel background #1C1C1C
-    border = { 0.50, 0.25, 0.75 },        -- Default border (overridden by class color)
-    primary = { 0.80, 0.27, 1.00 },       -- Bright purple (#CC44FF)
-    dimText = { 0.60, 0.60, 0.65 },       -- Dim text
-    normalText = { 0.90, 0.90, 0.92 },    -- Normal text
+-- Color scheme presets
+local COLOR_SCHEMES = {
+    class = {
+        name = "Class Colored",
+        bg = { 24/255, 21/255, 18/255 },
+        panel = { 28/255, 28/255, 28/255 },
+        useClassColor = true,  -- Use player's class color for accents
+    },
+    purple = {
+        name = "Purple",
+        bg = { 24/255, 21/255, 18/255 },
+        panel = { 28/255, 28/255, 28/255 },
+        primary = { 0.80, 0.27, 1.00 },  -- Purple
+    },
+    blue = {
+        name = "Blue",
+        bg = { 18/255, 21/255, 24/255 },
+        panel = { 24/255, 28/255, 32/255 },
+        primary = { 0.25, 0.65, 1.00 },  -- Blue
+    },
+    green = {
+        name = "Green",
+        bg = { 18/255, 24/255, 21/255 },
+        panel = { 24/255, 32/255, 28/255 },
+        primary = { 0.25, 0.90, 0.45 },  -- Green
+    },
+    red = {
+        name = "Red",
+        bg = { 24/255, 18/255, 18/255 },
+        panel = { 32/255, 24/255, 24/255 },
+        primary = { 1.00, 0.30, 0.30 },  -- Red
+    },
+    dark = {
+        name = "Dark",
+        bg = { 15/255, 15/255, 15/255 },
+        panel = { 22/255, 22/255, 22/255 },
+        primary = { 0.70, 0.70, 0.70 },  -- Grey
+    },
 }
+
+-- Current active colors (updated based on settings)
+local COLORS = {
+    bg = { 24/255, 21/255, 18/255 },
+    panel = { 28/255, 28/255, 28/255 },
+    border = { 0.50, 0.25, 0.75 },
+    primary = { 0.80, 0.27, 1.00 },
+    dimText = { 0.60, 0.60, 0.65 },
+    normalText = { 0.90, 0.90, 0.92 },
+}
+
+-- Font sizes
+local FONT_SIZES = {
+    small = { name = "Small", title = 13, label = 11, text = 10 },
+    medium = { name = "Medium", title = 15, label = 13, text = 11 },
+    large = { name = "Large", title = 18, label = 15, text = 13 },
+}
+
+local currentFontSize = "medium"
+
+-- Apply color scheme based on settings
+local function ApplyColorScheme(schemeName)
+    local scheme = COLOR_SCHEMES[schemeName] or COLOR_SCHEMES.class
+    COLORS.bg = scheme.bg
+    COLORS.panel = scheme.panel
+    COLORS.dimText = { 0.60, 0.60, 0.65 }
+    COLORS.normalText = { 0.90, 0.90, 0.92 }
+    
+    if scheme.useClassColor then
+        local _, playerClass = UnitClass("player")
+        local r, g, b = AM:GetClassColor(playerClass)
+        COLORS.primary = { r, g, b }
+        COLORS.border = { r, g, b }
+    else
+        COLORS.primary = scheme.primary
+        COLORS.border = scheme.primary
+    end
+end
 
 -- ============================================================
 -- Guild caching
@@ -250,6 +318,200 @@ end
 -- ============================================================
 -- UI Building
 -- ============================================================
+-- UI Building
+-- ============================================================
+
+local settingsPanel = nil
+
+local function CreateSettingsPanel()
+    local panel = CreateFrame("Frame", "AbstractMailSettings", UIParent, "BackdropTemplate")
+    panel:SetSize(350, 300)
+    panel:SetPoint("CENTER")
+    panel:SetFrameStrata("DIALOG")
+    panel:SetFrameLevel(110)
+    panel:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 2,
+    })
+    panel:SetBackdropColor(unpack(COLORS.bg))
+    panel:SetBackdropBorderColor(unpack(COLORS.primary))
+    panel:Hide()
+    
+    -- Make draggable
+    panel:SetMovable(true)
+    panel:EnableMouse(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", panel.StartMoving)
+    panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+    
+    -- Title
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", 0, -15)
+    title:SetText("Settings")
+    title:SetTextColor(unpack(COLORS.primary))
+    
+    -- Close button
+    local closeBtn = CreateFrame("Button", nil, panel)
+    closeBtn:SetSize(20, 20)
+    closeBtn:SetPoint("TOPRIGHT", -10, -10)
+    local closeTxt = closeBtn:CreateFontString(nil, "OVERLAY")
+    closeTxt:SetFont("Fonts\\\\FRIZQT__.TTF", 24)
+    closeTxt:SetText("×")
+    closeTxt:SetPoint("CENTER")
+    closeTxt:SetTextColor(unpack(COLORS.dimText))
+    closeBtn:SetScript("OnEnter", function() closeTxt:SetTextColor(1, 1, 1) end)
+    closeBtn:SetScript("OnLeave", function() closeTxt:SetTextColor(unpack(COLORS.dimText)) end)
+    closeBtn:SetScript("OnClick", function() panel:Hide() end)
+    
+    -- Color Scheme Section
+    local schemeLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    schemeLabel:SetPoint("TOPLEFT", 20, -50)
+    schemeLabel:SetText("Color Scheme:")
+    schemeLabel:SetTextColor(unpack(COLORS.normalText))
+    
+    local schemeButtons = {}
+    local yOffset = -75
+    local schemes = {"class", "purple", "blue", "green", "red", "dark"}
+    
+    for i, key in ipairs(schemes) do
+        local scheme = COLOR_SCHEMES[key]
+        local btn = CreateFrame("Button", nil, panel, "BackdropTemplate")
+        btn:SetSize(300, 28)
+        btn:SetPoint("TOP", 0, yOffset)
+        btn:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 1,
+        })
+        btn:SetBackdropColor(unpack(COLORS.panel))
+        btn:SetBackdropBorderColor(0.4, 0.4, 0.451)
+        
+        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        btn.text:SetPoint("CENTER")
+        btn.text:SetText(scheme.name)
+        btn.text:SetTextColor(unpack(COLORS.normalText))
+        
+        btn._schemeKey = key
+        btn:SetScript("OnClick", function(self)
+            AM.storage.settings.colorScheme = self._schemeKey
+            ApplyColorScheme(self._schemeKey)
+            
+            -- Update all button appearances
+            for _, b in ipairs(schemeButtons) do
+                if b._schemeKey == self._schemeKey then
+                    b:SetBackdropBorderColor(unpack(COLORS.primary))
+                    b:SetBackdropColor(unpack(COLORS.primary))
+                    b.text:SetTextColor(1, 1, 1)
+                else
+                    b:SetBackdropBorderColor(0.4, 0.4, 0.451)
+                    b:SetBackdropColor(unpack(COLORS.panel))
+                    b.text:SetTextColor(unpack(COLORS.normalText))
+                end
+            end
+            
+            -- Refresh main panel if open
+            if dropdownPanel and dropdownPanel:IsShown() then
+                dropdownPanel:Hide()
+                dropdownPanel = nil
+            end
+            
+            AM:ShowMessage("Settings saved! Reopen the address book to see changes.")
+        end)
+        
+        schemeButtons[i] = btn
+        yOffset = yOffset - 32
+    end
+    
+    -- Font Size Section
+    local fontLabel = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fontLabel:SetPoint("TOPLEFT", 20, yOffset - 10)
+    fontLabel:SetText("Font Size:")
+    fontLabel:SetTextColor(unpack(COLORS.normalText))
+    
+    yOffset = yOffset - 35
+    local fontButtons = {}
+    local fontSizes = {"small", "medium", "large"}
+    
+    for i, key in ipairs(fontSizes) do
+        local size = FONT_SIZES[key]
+        local btn = CreateFrame("Button", nil, panel, "BackdropTemplate")
+        btn:SetSize(95, 28)
+        btn:SetPoint("TOPLEFT", 20 + (i-1) * 100, yOffset)
+        btn:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 1,
+        })
+        btn:SetBackdropColor(unpack(COLORS.panel))
+        btn:SetBackdropBorderColor(0.4, 0.4, 0.451)
+        
+        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        btn.text:SetPoint("CENTER")
+        btn.text:SetText(size.name)
+        btn.text:SetTextColor(unpack(COLORS.normalText))
+        
+        btn._sizeKey = key
+        btn:SetScript("OnClick", function(self)
+            AM.storage.settings.fontSize = self._sizeKey
+            currentFontSize = self._sizeKey
+            
+            -- Update all button appearances
+            for _, b in ipairs(fontButtons) do
+                if b._sizeKey == self._sizeKey then
+                    b:SetBackdropBorderColor(unpack(COLORS.primary))
+                    b:SetBackdropColor(unpack(COLORS.primary))
+                    b.text:SetTextColor(1, 1, 1)
+                else
+                    b:SetBackdropBorderColor(0.4, 0.4, 0.451)
+                    b:SetBackdropColor(unpack(COLORS.panel))
+                    b.text:SetTextColor(unpack(COLORS.normalText))
+                end
+            end
+            
+            -- Refresh main panel if open
+            if dropdownPanel and dropdownPanel:IsShown() then
+                dropdownPanel:Hide()
+                dropdownPanel = nil
+            end
+            
+            AM:ShowMessage("Settings saved! Reopen the address book to see changes.")
+        end)
+        
+        fontButtons[i] = btn
+    end
+    
+    -- Function to update selections based on current settings
+    panel.UpdateSelections = function()
+        local currentScheme = AM.storage.settings.colorScheme or "class"
+        for _, btn in ipairs(schemeButtons) do
+            if btn._schemeKey == currentScheme then
+                btn:SetBackdropBorderColor(unpack(COLORS.primary))
+                btn:SetBackdropColor(unpack(COLORS.primary))
+                btn.text:SetTextColor(1, 1, 1)
+            else
+                btn:SetBackdropBorderColor(0.4, 0.4, 0.451)
+                btn:SetBackdropColor(unpack(COLORS.panel))
+                btn.text:SetTextColor(unpack(COLORS.normalText))
+            end
+        end
+        
+        local currentSize = AM.storage.settings.fontSize or "medium"
+        for _, btn in ipairs(fontButtons) do
+            if btn._sizeKey == currentSize then
+                btn:SetBackdropBorderColor(unpack(COLORS.primary))
+                btn:SetBackdropColor(unpack(COLORS.primary))
+                btn.text:SetTextColor(1, 1, 1)
+            else
+                btn:SetBackdropBorderColor(0.4, 0.4, 0.451)
+                btn:SetBackdropColor(unpack(COLORS.panel))
+                btn.text:SetTextColor(unpack(COLORS.normalText))
+            end
+        end
+    end
+    
+    return panel
+end
 
 local function CreateDropdownPanel()
     local panel = CreateFrame("Frame", "AbstractMailAddressBook", UIParent, "BackdropTemplate")
@@ -263,10 +525,8 @@ local function CreateDropdownPanel()
     })
     panel:SetBackdropColor(unpack(COLORS.bg))
     
-    -- Use player's class color for border
-    local _, playerClass = UnitClass("player")
-    local classR, classG, classB = AM:GetClassColor(playerClass)
-    panel:SetBackdropBorderColor(classR, classG, classB)
+    -- Use color from current scheme
+    panel:SetBackdropBorderColor(unpack(COLORS.border))
     panel:Hide()
     
     -- Close when clicking outside
@@ -297,10 +557,12 @@ local function CreateDropdownPanel()
     end)
     
     -- Title (class-colored)
-    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    local sizes = FONT_SIZES[currentFontSize]
+    local title = panel:CreateFontString(nil, "OVERLAY")
+    title:SetFont("Fonts\\\\FRIZQT__.TTF", sizes.title)
     title:SetPoint("TOP", 0, -12)
     title:SetText("AbstractMail")
-    title:SetTextColor(classR, classG, classB)
+    title:SetTextColor(unpack(COLORS.primary))
     
     -- Close button
     local closeBtn = CreateFrame("Button", nil, panel)
@@ -330,7 +592,7 @@ local function CreateDropdownPanel()
     searchBox = CreateFrame("EditBox", nil, searchContainer)
     searchBox:SetSize(260, 28)
     searchBox:SetPoint("LEFT", 10, 0)
-    searchBox:SetFontObject(GameFontNormal)
+    searchBox:SetFont("Fonts\\\\FRIZQT__.TTF", sizes.text)
     searchBox:SetTextColor(unpack(COLORS.normalText))
     searchBox:SetAutoFocus(false)
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -362,7 +624,8 @@ local function CreateDropdownPanel()
         btn:SetBackdropColor(unpack(COLORS.panel))
         btn:SetBackdropBorderColor(0.4, 0.4, 0.451)  -- #666673
         
-        btn.text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        btn.text = btn:CreateFontString(nil, "OVERLAY")
+        btn.text:SetFont("Fonts\\\\FRIZQT__.TTF", sizes.label)
         btn.text:SetPoint("CENTER")
         btn.text:SetText(def.label)
         btn.text:SetTextColor(unpack(COLORS.dimText))
@@ -393,7 +656,8 @@ local function CreateDropdownPanel()
     end)
     
     -- Status text at bottom
-    local statusText = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    local statusText = panel:CreateFontString(nil, "OVERLAY")
+    statusText:SetFont("Fonts\\FRIZQT__.TTF", sizes.text)
     statusText:SetPoint("BOTTOM", 0, 12)
     statusText:SetTextColor(unpack(COLORS.dimText))
     panel.statusText = statusText
@@ -402,14 +666,19 @@ local function CreateDropdownPanel()
     local settingsBtn = CreateFrame("Button", nil, panel)
     settingsBtn:SetSize(80, 24)
     settingsBtn:SetPoint("BOTTOMRIGHT", -10, 10)
-    settingsBtn.text = settingsBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    settingsBtn.text = settingsBtn:CreateFontString(nil, "OVERLAY")
+    settingsBtn.text:SetFont("Fonts\\FRIZQT__.TTF", sizes.text)
     settingsBtn.text:SetText("Settings")
     settingsBtn.text:SetPoint("CENTER")
     settingsBtn.text:SetTextColor(unpack(COLORS.dimText))
     settingsBtn:SetScript("OnEnter", function(s) s.text:SetTextColor(unpack(COLORS.primary)) end)
     settingsBtn:SetScript("OnLeave", function(s) s.text:SetTextColor(unpack(COLORS.dimText)) end)
     settingsBtn:SetScript("OnClick", function()
-        AM:ShowMessage("Settings panel coming soon!")
+        if not settingsPanel then
+            settingsPanel = CreateSettingsPanel()
+        end
+        settingsPanel:UpdateSelections()
+        settingsPanel:Show()
     end)
     
     return panel
@@ -447,7 +716,9 @@ local function CreateNameRow(parent, yOffset, data)
     end
     
     -- Name text
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local sizes = FONT_SIZES[currentFontSize]
+    local nameText = row:CreateFontString(nil, "OVERLAY")
+    nameText:SetFont("Fonts\\\\FRIZQT__.TTF", sizes.text)
     nameText:SetPoint("LEFT", 16, 0)
     nameText:SetText(data.name)
     if data.class then
@@ -583,21 +854,22 @@ end
 function AddressBook:SelectTab(tabKey)
     currentTab = tabKey
     
-    -- Get player's class color for highlights
-    local _, playerClass = UnitClass("player")
-    local classR, classG, classB = AM:GetClassColor(playerClass)
-    
-    -- Use lighter grey text for lighter class colors (better readability)
+    -- Determine text color based on color scheme
+    -- Use dark text for lighter color schemes (Priest, Rogue, Monk classes)
     local textR, textG, textB = 1, 1, 1  -- Default white
-    if playerClass == "PRIEST" or playerClass == "ROGUE" or playerClass == "MONK" then
-        textR, textG, textB = 0.102, 0.102, 0.149  -- #1A1A26
+    local scheme = AM.storage.settings.colorScheme or "class"
+    if scheme == "class" then
+        local _, playerClass = UnitClass("player")
+        if playerClass == "PRIEST" or playerClass == "ROGUE" or playerClass == "MONK" then
+            textR, textG, textB = 0.102, 0.102, 0.149  -- #1A1A26
+        end
     end
     
     -- Update tab appearance
     for i, btn in ipairs(tabButtons) do
         if btn._tabKey == tabKey then
-            btn:SetBackdropColor(classR, classG, classB)
-            btn:SetBackdropBorderColor(classR, classG, classB)
+            btn:SetBackdropColor(unpack(COLORS.primary))
+            btn:SetBackdropBorderColor(unpack(COLORS.primary))
             btn.text:SetTextColor(textR, textG, textB)
         else
             btn:SetBackdropColor(unpack(COLORS.panel))
@@ -697,9 +969,21 @@ end
 -- Attachment to mail frame
 -- ============================================================
 
+function AddressBook:Init()
+    -- Load and apply saved settings
+    if AM.storage and AM.storage.settings then
+        local scheme = AM.storage.settings.colorScheme or "class"
+        currentFontSize = AM.storage.settings.fontSize or "medium"
+        ApplyColorScheme(scheme)
+    end
+end
+
 function AddressBook:AttachToMailFrame()
     if not SendMailFrame or not SendMailNameEditBox then return end
     if self.dropdownButton then return end -- Already attached
+    
+    -- Initialize settings
+    self:Init()
     
     -- Create dropdown button next to To: field
     local btn = CreateFrame("Button", "AbstractMailDropdownButton", SendMailFrame)
