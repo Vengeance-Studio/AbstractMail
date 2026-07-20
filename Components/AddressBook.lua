@@ -336,10 +336,8 @@ local function CreateDropdownPanel()
     searchBox:SetTextColor(unpack(COLORS.normalText))
     searchBox:SetAutoFocus(false)
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    searchBox:SetScript("OnTextChanged", function(self, userInput)
-        if userInput then  -- Only refresh on user input, not programmatic changes
-            AddressBook:RefreshList()
-        end
+    searchBox:SetScript("OnTextChanged", function(self)
+        AddressBook:RefreshList()
     end)
     
     -- Tab buttons
@@ -602,7 +600,23 @@ function AddressBook:SelectTab(tabKey)
         end
     end
     
-    self:RefreshList()
+    -- Force guild roster refresh when switching to Guild tab
+    if tabKey == "GUILD" and IsInGuild and IsInGuild() then
+        guildCacheTime = 0  -- Force cache refresh
+        local success, err = pcall(function()
+            if C_GuildInfo and C_GuildInfo.GuildRoster then
+                C_GuildInfo.GuildRoster()
+            end
+        end)
+        -- Delay refresh slightly to let roster data load
+        C_Timer.After(0.3, function()
+            if currentTab == "GUILD" then
+                self:RefreshList()
+            end
+        end)
+    else
+        self:RefreshList()
+    end
 end
 
 function AddressBook:RefreshList()
@@ -625,13 +639,17 @@ function AddressBook:RefreshList()
         dataList = GetRecentList()
     end
     
-    -- Filter by search
+    -- Filter by search (match from beginning of name only)
     local searchQuery = (searchBox and searchBox:GetText() or ""):lower()
     if searchQuery ~= "" then
         local filtered = {}
         for _, data in ipairs(dataList) do
-            if data.name and data.name:lower():find(searchQuery, 1, true) then
-                table.insert(filtered, data)
+            if data.name then
+                local lowerName = data.name:lower()
+                -- Check if name starts with the search query
+                if lowerName:sub(1, #searchQuery) == searchQuery then
+                    table.insert(filtered, data)
+                end
             end
         end
         dataList = filtered
