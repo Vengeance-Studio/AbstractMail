@@ -89,10 +89,11 @@ local function UpdateGuildCache()
     for i = 1, numTotal do
         local name, rank, rankIndex, level, class, zone, note, officernote, isOnline = GetGuildRosterInfo(i)
         if name then
-            local shortName = strsplit("-", name)
+            local shortName, realm = strsplit("-", name)
             local classToken = GetClassTokenFromName(class)
             table.insert(guildCache, {
                 name = shortName,
+                realm = realm,  -- Store realm for cross-realm handling
                 class = classToken,
                 level = level,
                 online = isOnline,
@@ -148,9 +149,11 @@ local function GetGuildList()
     for _, member in ipairs(guildCache) do
         table.insert(list, {
             name = member.name,
+            realm = member.realm,  -- Pass realm for cross-realm mail
             class = member.class,
             category = "guild",
             online = member.online,
+            level = member.level,
         })
     end
     
