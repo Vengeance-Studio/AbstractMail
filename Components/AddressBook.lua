@@ -585,12 +585,18 @@ function AddressBook:SelectTab(tabKey)
     local _, playerClass = UnitClass("player")
     local classR, classG, classB = AM:GetClassColor(playerClass)
     
+    -- Use dark grey text for lighter class colors (better readability)
+    local textR, textG, textB = 1, 1, 1  -- Default white
+    if playerClass == "PRIEST" or playerClass == "ROGUE" or playerClass == "MONK" then
+        textR, textG, textB = 0.2, 0.2, 0.2  -- Dark grey
+    end
+    
     -- Update tab appearance
     for i, btn in ipairs(tabButtons) do
         if btn._tabKey == tabKey then
             btn:SetBackdropColor(classR, classG, classB)
             btn:SetBackdropBorderColor(classR, classG, classB)
-            btn.text:SetTextColor(1, 1, 1)
+            btn.text:SetTextColor(textR, textG, textB)
         else
             btn:SetBackdropColor(unpack(COLORS.panel))
             btn:SetBackdropBorderColor(0.25, 0.25, 0.30)
