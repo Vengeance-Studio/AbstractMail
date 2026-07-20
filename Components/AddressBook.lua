@@ -492,7 +492,7 @@ local function CreateNameRow(parent, yOffset, data)
     local rightOffset = deleteBtn and -28 or -10
     
     if data.category == "guild" then
-        -- Guild members: Show level and faction (if opposite faction)
+        -- Guild members: Show level and faction
         if data.level then
             local levelText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             levelText:SetPoint("RIGHT", rightOffset, 0)
@@ -500,19 +500,16 @@ local function CreateNameRow(parent, yOffset, data)
             levelText:SetTextColor(unpack(COLORS.dimText))
         end
         
-        -- Show faction indicator if cross-faction
+        -- Show faction indicator for all guild members
         if data.faction then
-            local myFaction = UnitFactionGroup("player")
-            if data.faction ~= myFaction then
-                local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-                factionText:SetPoint("RIGHT", rightOffset - 22, 0)
-                if data.faction == "Horde" then
-                    factionText:SetText("|cffFF0000H|r")
-                elseif data.faction == "Alliance" then
-                    factionText:SetText("|cff0080FFA|r")
-                else
-                    factionText:SetText("?")
-                end
+            local factionText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            factionText:SetPoint("RIGHT", rightOffset - 22, 0)
+            if data.faction == "Horde" then
+                factionText:SetText("|cffFF0000H|r")
+            elseif data.faction == "Alliance" then
+                factionText:SetText("|cff0080FFA|r")
+            else
+                factionText:SetText("?")
             end
         end
     elseif data.faction then
