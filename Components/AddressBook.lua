@@ -484,14 +484,17 @@ local function CreateNameRow(parent, yOffset, data)
     row:SetScript("OnClick", function(self, button)
         -- Ignore if clicking delete button
         if button == "LeftButton" and SendMailNameEditBox then
-            -- For cross-realm characters, use the full name with realm
             local nameToInsert = data.name
-            if data.realm then
+            
+            -- Only append realm for characters from "My Chars" tab
+            -- Guild mail works without realm suffix (WoW handles routing internally)
+            if data.category == "character" and data.realm then
                 local myRealm = GetRealmName()
                 if data.realm ~= myRealm and not nameToInsert:find("-") then
                     nameToInsert = nameToInsert .. "-" .. data.realm
                 end
             end
+            
             SendMailNameEditBox:SetText(nameToInsert)
             SendMailNameEditBox:SetFocus()
             
