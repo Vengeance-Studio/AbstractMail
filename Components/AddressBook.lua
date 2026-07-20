@@ -706,14 +706,14 @@ function AddressBook:AttachToMailFrame()
     btn:SetSize(20, 20)
     btn:SetPoint("LEFT", SendMailNameEditBox, "RIGHT", 5, 0)
     
-    -- Arrow icon
+    -- Friends/Social icon
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
-    btn.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-    btn.icon:SetVertexColor(unpack(COLORS.primary))
+    btn.icon:SetTexture("Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon")
+    btn.icon:SetVertexColor(0.8, 0.8, 0.8)  -- Neutral grey
     
     btn:SetScript("OnEnter", function(s) s.icon:SetVertexColor(1, 1, 1) end)
-    btn:SetScript("OnLeave", function(s) s.icon:SetVertexColor(unpack(COLORS.primary)) end)
+    btn:SetScript("OnLeave", function(s) s.icon:SetVertexColor(0.8, 0.8, 0.8) end)
     btn:SetScript("OnClick", function()
         if not dropdownPanel then
             dropdownPanel = CreateDropdownPanel()
