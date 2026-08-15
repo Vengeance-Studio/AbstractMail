@@ -1,9 +1,9 @@
-## Interface: 120100, 120007, 120005
+## Interface: 120100
 ## Title: Abstract Mail
 ## Notes: Lightweight address book dropdown for WoW mail
 ## Category: Interface Enhancements
 ## Author: Vengeance
-## Version: 12.0.7.36
+## Version: 12.1.0.1
 ## SavedVariables: AbstractMailData
 ## IconTexture: Interface\AddOns\AbstractMail\icon.png
 
