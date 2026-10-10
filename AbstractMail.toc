@@ -3,7 +3,7 @@
 ## Notes: Lightweight address book dropdown for WoW mail
 ## Category: Interface Enhancements
 ## Author: Vengeance
-## Version: 12.1.0.2
+## Version: 12.1.0.3
 ## SavedVariables: AbstractMailData
 ## IconTexture: Interface\AddOns\AbstractMail\icon.png
 
