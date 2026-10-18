@@ -3,7 +3,7 @@
 ## Notes: Lightweight address book dropdown for WoW mail
 ## Category: Interface Enhancements
 ## Author: Vengeance
-## Version: 12.1.5.1
+## Version: 12.1.5.2
 ## SavedVariables: AbstractMailData
 ## IconTexture: Interface\AddOns\AbstractMail\icon.png
 
@@ -11,3 +11,4 @@ Locales\enUS.lua
 Database.lua
 Core.lua
 Components\AddressBook.lua
+`
