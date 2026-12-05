@@ -4,7 +4,7 @@
 
 **AbstractMail** is a lightweight address book dropdown for World of Warcraft that adds quick access to your characters and recent mail recipients.
 
-**Version:** 12.1.0.2 | **Author:** Vengeance
+**Author:** Vengeance
 
 ## Features
 
